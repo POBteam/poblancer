@@ -22,6 +22,50 @@ final class POB_Workspace {
             'methods' => 'GET', 'callback' => [__CLASS__, 'api'],
             'permission_callback' => function () { return self::allowed() && is_user_logged_in(); },
         ]);
+        register_rest_route('poblancer/v1', '/registration-schema', [
+            'methods' => 'GET', 'callback' => [__CLASS__, 'registration_schema'],
+            'permission_callback' => '__return_true',
+        ]);
+    }
+    public static function registration_schema($request) {
+        $role = $request->get_param('role') === 'employer' ? 'employer' : 'freelancer';
+        $base = [
+            'role'       => $role,
+            'home'       => home_url('/'),
+            'native_url' => home_url('/pob-register/?role=' . $role),
+        ];
+        if (!get_option('users_can_register')) {
+            return new WP_REST_Response(array_merge($base, ['state' => 'closed']));
+        }
+        if (!class_exists('WP_Freeio_User')) {
+            return new WP_REST_Response(['message' => 'Registration is temporarily unavailable.'], 503);
+        }
+        if (class_exists('WP_Freeio_Recaptcha') && WP_Freeio_Recaptcha::is_recaptcha_enabled()) {
+            return new WP_REST_Response(array_merge($base, ['state' => 'verification']));
+        }
+        $cache_key = 'pob_reg_form_' . $role;
+        $cached = get_transient($cache_key);
+        if ($cached && is_array($cached) && ($cached['state'] ?? '') === 'form' && !empty($cached['html'])) {
+            $response = new WP_REST_Response($cached);
+            $response->header('Cache-Control', 'public, max-age=300');
+            return $response;
+        }
+        $html = do_shortcode('[wp_freeio_register_' . $role . ']');
+        ob_start();
+        do_action('register_form_after');
+        $providers = ob_get_clean();
+        $data = array_merge($base, [
+            'state'            => 'form',
+            'html'             => $html,
+            'providers_html'   => $providers,
+            'provider_handoff' => (bool) preg_match('/<script\b|\son[a-z]+\s*=/i', $providers),
+        ]);
+        if (!empty($html)) {
+            set_transient($cache_key, $data, 600);
+        }
+        $response = new WP_REST_Response($data);
+        $response->header('Cache-Control', 'public, max-age=300');
+        return $response;
     }
     public static function api($request) {
         $result = self::snapshot($request->get_param('view'));

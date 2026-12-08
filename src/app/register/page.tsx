@@ -1,5 +1,5 @@
 import Registration from '@/components/Registration';
-import {frontendOrigin, wpOrigin} from '@/lib/server';
+import {resolveWordPressOrigin} from '@/lib/public-routes.mjs';
 
 export const metadata={title:'Sign Up | POBlancer'};
 export const revalidate=300;
@@ -17,19 +17,11 @@ async function fetchInitialRegistration(role:RegRole):Promise<RegSchema|null>{
  const cached=schemaCache.get(role);
  if(cached&&cached.expires>now)return cached.value;
  try{
-  const r=await fetch(new URL('/?pob_ajax=pob_next_registration',wpOrigin),{
-   method:'POST',
-   headers:{
-    Accept:'application/json',
-    Origin:frontendOrigin,
-    Referer:`${frontendOrigin}/`,
-    'X-POB-Frontend':'1',
-    'Content-Type':'application/x-www-form-urlencoded',
-    'User-Agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-   },
-   body:`role=${role}`,
-   cache:'no-store',
-   signal:AbortSignal.timeout(5000),
+  const wpOrigin=resolveWordPressOrigin();
+  const r=await fetch(new URL('/wp-json/poblancer/v1/registration-schema?role='+role,wpOrigin),{
+   next:{revalidate:300,tags:['public-registration-form']},
+   headers:{Accept:'application/json'},
+   signal:AbortSignal.timeout(10000),
   });
   if(!r.ok)return cached?.value??null;
   const out=await r.json() as RegSchema;
