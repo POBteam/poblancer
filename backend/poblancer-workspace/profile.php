@@ -17,7 +17,19 @@ final class POB_Profile {
     }
     public static function read($r){
         $c=self::context();if(is_wp_error($c))return $c;
-        $data=['kind'=>'profile','id'=>$c['id'],'role'=>$c['role'],'revision'=>$c['revision'],'fields'=>POB_Service_Editor::fields(array_values($c['fields']),$c['id']),'packages'=>[],'products'=>[],'package_required'=>false,'status'=>'profile','profile_url'=>get_permalink($c['id'])];
+        $fields=POB_Service_Editor::fields(array_values($c['fields']),$c['id']);
+        $thumb_id=(int)get_post_thumbnail_id($c['id']);
+        if($thumb_id>0){
+            $thumb_url=wp_get_attachment_url($thumb_id);
+            $thumb_name=get_the_title($thumb_id)?:basename((string)get_attached_file($thumb_id))?:'Profile picture';
+            foreach($fields as &$f){
+                if(($f['id']??'')===$c['prefix'].'featured_image'&&empty($f['files'])&&$thumb_url){
+                    $f['files']=[['id'=>$thumb_id,'url'=>$thumb_url,'name'=>$thumb_name]];
+                }
+            }
+            unset($f);
+        }
+        $data=['kind'=>'profile','id'=>$c['id'],'role'=>$c['role'],'revision'=>$c['revision'],'fields'=>$fields,'packages'=>[],'products'=>[],'package_required'=>false,'status'=>'profile','profile_url'=>get_permalink($c['id'])];
         $out=new WP_REST_Response($data);$out->header('Cache-Control','private, no-store');return $out;
     }
     public static function save($r){

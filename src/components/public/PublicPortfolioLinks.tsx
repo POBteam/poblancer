@@ -20,7 +20,7 @@ export default async function PublicPortfolioLinks({id}:{id:number}){
   const items:PortfolioLink[]=Array.isArray(data.items)?data.items.filter((i:any)=>i&&typeof i.url==='string'&&i.url.trim()!==''):[];
   if(!items.length)return null;
   return <section className="portfolio-links-showcase" aria-labelledby="portfolio-links-heading">
-   <h2 id="portfolio-links-heading">Portfolio &amp; Work Showcase</h2>
+   <h2 id="portfolio-links-heading">Verified Work Samples</h2>
    <ul className="portfolio-links-grid">
     {items.map((item,idx)=><li key={item.url+idx}>
      <a className="portfolio-link-card" href={item.url} target="_blank" rel="noopener noreferrer">

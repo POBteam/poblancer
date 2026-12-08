@@ -139,12 +139,36 @@ final class POB_Onboarding {
         ], $terms);
     }
 
-    public static function read($r) {
-        if (!POB_Profile::permission()) {
-            return new WP_Error('pob_onboarding', 'Marketplace account required.', ['status' => 403]);
+    private static function freelancer_type_label($raw) {
+        $clean = wp_strip_all_tags((string) $raw);
+        if ($clean === '') return '';
+        $parts = explode(' - ', $clean);
+        return trim($parts[0]);
+    }
+
+    private static function cached_options($employer) {
+        $key = 'pob_onb_opts_v2_' . ($employer ? 'employer' : 'freelancer');
+        $cached = get_transient($key);
+        if (is_array($cached) && !empty($cached['locations'])) {
+            return $cached;
         }
-        $owner = WP_Freeio_User::get_user_id();
-        $employer = WP_Freeio_User::is_employer();
+        $opts = [
+            'categories' => self::term_options($employer ? 'employer_category' : 'freelancer_category', 60),
+            'locations'  => self::term_options('location', 80, ['orderby' => 'count', 'order' => 'DESC']),
+        ];
+        if ($employer) {
+            $opts['project_categories'] = self::term_options('project_category', 60);
+            $opts['job_categories']     = self::term_options('job_listing_category', 60);
+        } else {
+            $opts['english_levels'] = ['Basic', 'Conversational', 'Fluent', 'Native Or Bilingual', 'Professional'];
+        }
+        set_transient($key, $opts, HOUR_IN_SECONDS);
+        return $opts;
+    }
+
+    public static function payload($owner, $employer = false) {
+        $owner = (int) $owner;
+        $employer = (bool) $employer;
         $role = $employer ? 'employer' : 'freelancer';
         $profile_id = $employer
             ? WP_Freeio_User::get_employer_by_user_id($owner)
@@ -161,9 +185,9 @@ final class POB_Onboarding {
             'name' => get_the_title($thumb_id) ?: 'Profile picture',
         ] : null;
 
+        $options = self::cached_options($employer);
         $locations = wp_get_object_terms($profile_id, 'location', ['update_term_meta_cache' => false]);
         $loc_id = '';
-        $loc_options = self::term_options('location', 80, ['orderby' => 'count', 'order' => 'DESC']);
         if (!is_wp_error($locations) && !empty($locations)) {
             $depth = -1;
             foreach ($locations as $term) {
@@ -172,18 +196,18 @@ final class POB_Onboarding {
                     $loc_id = (string) $term->term_id;
                     $depth = $level;
                 }
-                if (!in_array((string) $term->term_id, array_column($loc_options, 'value'), true)) {
-                    $loc_options[] = ['value' => (string) $term->term_id, 'label' => html_entity_decode($term->name, ENT_QUOTES, 'UTF-8')];
+                if (!in_array((string) $term->term_id, array_column($options['locations'], 'value'), true)) {
+                    $options['locations'][] = ['value' => (string) $term->term_id, 'label' => html_entity_decode($term->name, ENT_QUOTES, 'UTF-8')];
                 }
             }
         }
 
         if ($employer) {
             $cats = wp_get_object_terms($profile_id, 'employer_category', ['fields' => 'ids']);
-            $data = [
+            return [
                 'role'       => 'employer',
                 'profile_id' => (int) $profile_id,
-                'status'     => self::status($owner, 'employer', current_user_can('manage_options')),
+                'status'     => self::status($owner, 'employer', user_can($owner, 'manage_options')),
                 'values'     => [
                     'featured_image' => $featured_image,
                     'title'          => get_the_title($profile_id),
@@ -196,46 +220,48 @@ final class POB_Onboarding {
                     'category'       => !is_wp_error($cats) && !empty($cats) ? (string) $cats[0] : '',
                     'location'       => $loc_id,
                 ],
-                'options'    => [
-                    'categories'         => self::term_options('employer_category', 60),
-                    'locations'          => $loc_options,
-                    'project_categories' => self::term_options('project_category', 60),
-                    'job_categories'     => self::term_options('job_listing_category', 60),
-                ],
-            ];
-        } else {
-            $cats = wp_get_object_terms($profile_id, 'freelancer_category', ['fields' => 'ids']);
-            $cv_files = self::attachment_files(get_post_meta($profile_id, '_freelancer_cv_attachment', true));
-            $portfolio_links = class_exists('POB_Portfolio_Links') ? POB_Portfolio_Links::rows($profile_id) : [];
-            $freelancer_type = (string) get_post_meta($profile_id, '_freelancer_freelancer_type', true);
-            $data = [
-                'role'              => 'freelancer',
-                'profile_id'        => (int) $profile_id,
-                'freelancer_type'   => $freelancer_type,
-                'is_pob_freelancer' => self::is_pob_freelancer_type($freelancer_type),
-                'status'            => self::status($owner, 'freelancer', current_user_can('manage_options')),
-                'values'            => [
-                    'featured_image'  => $featured_image,
-                    'title'           => get_the_title($profile_id),
-                    'phone'           => (string) get_post_meta($profile_id, '_freelancer_phone', true),
-                    'job_title'       => (string) get_post_meta($profile_id, '_freelancer_job_title', true),
-                    'address'         => (string) get_post_meta($profile_id, '_freelancer_address', true),
-                    'min_rate'        => (string) get_post_meta($profile_id, '_freelancer_min_rate', true),
-                    'max_rate'        => (string) get_post_meta($profile_id, '_freelancer_max_rate', true),
-                    'english_level'   => (string) get_post_meta($profile_id, '_freelancer_english_level', true),
-                    'description'     => wp_strip_all_tags((string) get_post_field('post_content', $profile_id)),
-                    'category'        => !is_wp_error($cats) && !empty($cats) ? (string) $cats[0] : '',
-                    'location'        => $loc_id,
-                    'cv_files'        => $cv_files,
-                    'portfolio_links' => array_slice($portfolio_links, 0, 3),
-                ],
-                'options'           => [
-                    'categories'     => self::term_options('freelancer_category', 60),
-                    'locations'      => $loc_options,
-                    'english_levels' => ['Basic', 'Conversational', 'Fluent', 'Native Or Bilingual', 'Professional'],
-                ],
+                'options'    => $options,
             ];
         }
+
+        $cats = wp_get_object_terms($profile_id, 'freelancer_category', ['fields' => 'ids']);
+        $cv_files = self::attachment_files(get_post_meta($profile_id, '_freelancer_cv_attachment', true));
+        $portfolio_links = class_exists('POB_Portfolio_Links') ? POB_Portfolio_Links::rows($profile_id) : [];
+        $freelancer_type = (string) get_post_meta($profile_id, '_freelancer_freelancer_type', true);
+        return [
+            'role'                  => 'freelancer',
+            'profile_id'            => (int) $profile_id,
+            'freelancer_type'       => $freelancer_type,
+            'freelancer_type_label' => self::freelancer_type_label($freelancer_type),
+            'is_pob_freelancer'     => self::is_pob_freelancer_type($freelancer_type),
+            'status'                => self::status($owner, 'freelancer', user_can($owner, 'manage_options')),
+            'values'                => [
+                'featured_image'      => $featured_image,
+                'title'               => get_the_title($profile_id),
+                'phone'               => (string) get_post_meta($profile_id, '_freelancer_phone', true),
+                'job_title'           => (string) get_post_meta($profile_id, '_freelancer_job_title', true),
+                'address'             => (string) get_post_meta($profile_id, '_freelancer_address', true),
+                'min_rate'            => (string) get_post_meta($profile_id, '_freelancer_min_rate', true),
+                'max_rate'            => (string) get_post_meta($profile_id, '_freelancer_max_rate', true),
+                'english_level'       => (string) get_post_meta($profile_id, '_freelancer_english_level', true),
+                'description'         => wp_strip_all_tags((string) get_post_field('post_content', $profile_id)),
+                'category'            => !is_wp_error($cats) && !empty($cats) ? (string) $cats[0] : '',
+                'location'            => $loc_id,
+                'cv_files'            => $cv_files,
+                'portfolio_links'     => array_slice($portfolio_links, 0, 3),
+                'tier_switch_request' => (string) get_post_meta($profile_id, '_pob_tier_switch_request', true),
+                'tier_switch_agreed'  => get_post_meta($profile_id, '_pob_tier_switch_agreed', true) === '1',
+            ],
+            'options'               => $options,
+        ];
+    }
+
+    public static function read($r) {
+        if (!POB_Profile::permission()) {
+            return new WP_Error('pob_onboarding', 'Marketplace account required.', ['status' => 403]);
+        }
+        $data = self::payload(WP_Freeio_User::get_user_id(), WP_Freeio_User::is_employer());
+        if (is_wp_error($data)) return $data;
 
         $out = new WP_REST_Response($data);
         $out->header('Cache-Control', 'private, no-store');
@@ -454,14 +480,41 @@ final class POB_Onboarding {
                 }
                 update_post_meta($profile_id, '_freelancer_cv_attachment', $cv_map);
 
-                // Store portfolio/social links & mirror any YouTube/Instagram links to Video Portfolio Gallery
+                $switch_request = sanitize_text_field((string) ($p['tier_switch_request'] ?? ''));
+                $switch_agreed = !empty($p['tier_switch_agreed']);
+                if ($switch_request !== '') {
+                    $allowed_tiers = ['POB Internally Trained Freelancer', 'POB Experienced Freelancer'];
+                    if (!in_array($switch_request, $allowed_tiers, true)) {
+                        return new WP_Error('pob_tier_switch', 'Select a valid POB Freelancer tier to request.', ['status' => 422]);
+                    }
+                    if (!$switch_agreed) {
+                        return new WP_Error('pob_tier_switch', 'Please confirm you agree to our Terms and Conditions, Community Guidelines, and Support policy before requesting a tier switch.', ['status' => 422]);
+                    }
+                }
+
+                // Store portfolio/work review links internally for QA (never auto-published before vetting)
                 if (class_exists('POB_Portfolio_Links')) {
                     $existing_links = POB_Portfolio_Links::rows($profile_id);
-                    // Preserve any extra links beyond first 3 if user edited later
                     $extra_links = array_slice($existing_links, 3);
                     $merged_links = array_slice(array_merge($clean_links, $extra_links), 0, 12);
-                    update_post_meta($profile_id, POB_Portfolio_Links::META, $merged_links);
-                    POB_Portfolio_Links::sync_video_links($profile_id, $clean_links, $owner);
+                    if ($merged_links !== $existing_links) {
+                        update_post_meta($profile_id, POB_Portfolio_Links::META, $merged_links);
+                        delete_post_meta($profile_id, POB_Portfolio_Links::VETTED_META);
+                    }
+                }
+
+                if ($switch_request !== '') {
+                    update_post_meta($profile_id, '_pob_tier_switch_request', $switch_request);
+                    update_post_meta($profile_id, '_pob_tier_switch_requested_at', current_time('mysql'));
+                    update_post_meta($profile_id, '_pob_tier_switch_agreed', '1');
+                    update_user_meta($owner, '_pob_tier_switch_request', $switch_request);
+                    update_user_meta($owner, '_pob_tier_switch_requested_at', current_time('mysql'));
+                } else {
+                    delete_post_meta($profile_id, '_pob_tier_switch_request');
+                    delete_post_meta($profile_id, '_pob_tier_switch_requested_at');
+                    delete_post_meta($profile_id, '_pob_tier_switch_agreed');
+                    delete_user_meta($owner, '_pob_tier_switch_request');
+                    delete_user_meta($owner, '_pob_tier_switch_requested_at');
                 }
 
                 if (method_exists('WP_Freeio_User', 'compute_profile_percent')) {
@@ -486,7 +539,7 @@ final class POB_Onboarding {
                 'profile_id'      => (int) $profile_id,
                 'onboarding'      => self::status($owner, $role, current_user_can('manage_options')),
                 'created_listing' => $created_listing,
-                'message'         => 'Your profile is complete and synced across POBlancer!',
+                'message'         => 'Basic submission for internal review saved. Please complete the rest of your profile details in the dashboard.',
             ]);
             $out->header('Cache-Control', 'private, no-store');
             return $out;

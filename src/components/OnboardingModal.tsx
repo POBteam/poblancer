@@ -8,10 +8,11 @@ type TermOption={value:string;label:string};
 type MediaFile={id:number;url:string;name:string};
 type PortfolioLink={title:string;url:string};
 
-interface OnboardingData{
+export interface OnboardingData{
  role:'freelancer'|'employer';
  profile_id:number;
  freelancer_type?:string;
+ freelancer_type_label?:string;
  is_pob_freelancer?:boolean;
  status?:{
   required:boolean;
@@ -35,6 +36,8 @@ interface OnboardingData{
   location:string;
   cv_files?:MediaFile[];
   portfolio_links?:PortfolioLink[];
+  tier_switch_request?:string;
+  tier_switch_agreed?:boolean;
  };
  options:{
   categories:TermOption[];
@@ -57,15 +60,15 @@ function normalizeAndValidateLinks(rows:PortfolioLink[]):{ok:true;items:Portfoli
   const title=rows[i].title.trim();
   let url=rows[i].url.trim();
   if(!title&&!url)continue;
-  if(!url)return{ok:false,error:`Please enter a valid URL for Portfolio Link ${i+1} or clear its label.`};
+  if(!url)return{ok:false,error:`Please enter a valid URL for Work Link ${i+1} or clear its label.`};
   if(!/^https?:\/\//i.test(url))url='https://'+url;
   try{
    const parsed=new URL(url);
    if(!['http:','https:'].includes(parsed.protocol)||!parsed.hostname.includes('.')){
-    return{ok:false,error:`Portfolio Link ${i+1} must be a valid website or social URL (e.g. https://...).`};
+    return{ok:false,error:`Work Link ${i+1} must be a valid website or social URL (e.g. https://...).`};
    }
   }catch{
-   return{ok:false,error:`Portfolio Link ${i+1} must be a valid website or social URL.`};
+   return{ok:false,error:`Work Link ${i+1} must be a valid website or social URL.`};
   }
   items.push({title,url});
  }
@@ -75,17 +78,19 @@ function normalizeAndValidateLinks(rows:PortfolioLink[]):{ok:true;items:Portfoli
 export default function OnboardingModal({
  session,
  role,
+ initialData=null,
  justVerified=false,
  onCompleted,
  onLogout,
 }:{
  session:Session;
  role:'freelancer'|'employer';
+ initialData?:OnboardingData|null;
  justVerified?:boolean;
  onCompleted:()=>Promise<void>|void;
  onLogout?:()=>void;
 }){
- const [data,setData]=useState<OnboardingData|null>(null);
+ const [data,setData]=useState<OnboardingData|null>(initialData);
  const [loadError,setLoadError]=useState('');
  const [step,setStep]=useState<1|2|3>(1);
  const [error,setError]=useState('');
@@ -93,68 +98,82 @@ export default function OnboardingModal({
  const [uploadingMedia,setUploadingMedia]=useState(false);
 
  // Shared fields
- const [featuredImage,setFeaturedImage]=useState<MediaFile|null>(null);
- const [title,setTitle]=useState('');
- const [phone,setPhone]=useState('');
- const [category,setCategory]=useState('');
- const [locationId,setLocationId]=useState('');
- const [address,setAddress]=useState('');
- const [description,setDescription]=useState('');
+ const [featuredImage,setFeaturedImage]=useState<MediaFile|null>(()=>initialData?.values?.featured_image||null);
+ const [title,setTitle]=useState(()=>initialData?.values?.title||'');
+ const [phone,setPhone]=useState(()=>initialData?.values?.phone||'');
+ const [category,setCategory]=useState(()=>initialData?.values?.category||'');
+ const [locationId,setLocationId]=useState(()=>initialData?.values?.location||'');
+ const [address,setAddress]=useState(()=>initialData?.values?.address||'');
+ const [description,setDescription]=useState(()=>initialData?.values?.description||'');
 
  // Freelancer fields
- const [cvFiles,setCvFiles]=useState<MediaFile[]>([]);
- const [portfolioLinks,setPortfolioLinks]=useState<PortfolioLink[]>([{title:'',url:''},{title:'',url:''},{title:'',url:''}]);
+ const [cvFiles,setCvFiles]=useState<MediaFile[]>(()=>Array.isArray(initialData?.values?.cv_files)?initialData.values.cv_files:[]);
+ const [portfolioLinks,setPortfolioLinks]=useState<PortfolioLink[]>(()=>padThreeLinks(initialData?.values?.portfolio_links));
  const [nudgeShown,setNudgeShown]=useState(false);
- const [jobTitle,setJobTitle]=useState('');
- const [minRate,setMinRate]=useState('');
- const [maxRate,setMaxRate]=useState('');
- const [englishLevel,setEnglishLevel]=useState('');
+ const [jobTitle,setJobTitle]=useState(()=>initialData?.values?.job_title||'');
+ const [minRate,setMinRate]=useState(()=>initialData?.values?.min_rate||'');
+ const [maxRate,setMaxRate]=useState(()=>initialData?.values?.max_rate||'');
+ const [englishLevel,setEnglishLevel]=useState(()=>initialData?.values?.english_level||'');
+ const [tierSwitchRequest,setTierSwitchRequest]=useState(()=>initialData?.values?.tier_switch_request||'');
+ const [tierSwitchAgreed,setTierSwitchAgreed]=useState(()=>Boolean(initialData?.values?.tier_switch_agreed));
 
  // Employer fields
- const [tagline,setTagline]=useState('');
- const [website,setWebsite]=useState('');
- const [companySize,setCompanySize]=useState('');
- const [includeListing,setIncludeListing]=useState(false);
+ const [tagline,setTagline]=useState(()=>initialData?.values?.tagline||'');
+ const [website,setWebsite]=useState(()=>initialData?.values?.website||'');
+ const [companySize,setCompanySize]=useState(()=>initialData?.values?.company_size||'');
+ const [includeListing,setIncludeListing]=useState(()=>Boolean(initialData?.role==='employer'&&!initialData?.values?.website&&!initialData?.status?.listings_count));
  const [listingKind,setListingKind]=useState<'project'|'job'>('project');
  const [listingTitle,setListingTitle]=useState('');
  const [listingCategory,setListingCategory]=useState('');
  const [listingBudget,setListingBudget]=useState('');
  const [listingDescription,setListingDescription]=useState('');
 
+ const applyPayload=useCallback((res:OnboardingData)=>{
+  setData(res);
+  const v=res.values;
+  setFeaturedImage(v.featured_image||null);
+  setTitle(v.title||'');
+  setPhone(v.phone||'');
+  setCategory(v.category||'');
+  setLocationId(v.location||'');
+  setAddress(v.address||'');
+  setDescription(v.description||'');
+  if(res.role==='freelancer'){
+   setCvFiles(Array.isArray(v.cv_files)?v.cv_files:[]);
+   setPortfolioLinks(padThreeLinks(v.portfolio_links));
+   setJobTitle(v.job_title||'');
+   setMinRate(v.min_rate||'');
+   setMaxRate(v.max_rate||'');
+   setEnglishLevel(v.english_level||'');
+   setTierSwitchRequest(v.tier_switch_request||'');
+   setTierSwitchAgreed(Boolean(v.tier_switch_agreed));
+  }else{
+   setTagline(v.tagline||'');
+   setWebsite(v.website||'');
+   setCompanySize(v.company_size||'');
+   if(!v.website&&!res.status?.listings_count){
+    setIncludeListing(true);
+   }
+  }
+ },[]);
+
  const load=useCallback(async()=>{
   setLoadError('');
   try{
    const res:OnboardingData=await api('onboarding',sessionNonce(session));
-   setData(res);
-   const v=res.values;
-   setFeaturedImage(v.featured_image||null);
-   setTitle(v.title||'');
-   setPhone(v.phone||'');
-   setCategory(v.category||'');
-   setLocationId(v.location||'');
-   setAddress(v.address||'');
-   setDescription(v.description||'');
-   if(res.role==='freelancer'){
-    setCvFiles(Array.isArray(v.cv_files)?v.cv_files:[]);
-    setPortfolioLinks(padThreeLinks(v.portfolio_links));
-    setJobTitle(v.job_title||'');
-    setMinRate(v.min_rate||'');
-    setMaxRate(v.max_rate||'');
-    setEnglishLevel(v.english_level||'');
-   }else{
-    setTagline(v.tagline||'');
-    setWebsite(v.website||'');
-    setCompanySize(v.company_size||'');
-    if(!v.website&&!res.status?.listings_count){
-     setIncludeListing(true);
-    }
-   }
+   applyPayload(res);
   }catch(e){
-   setLoadError((e as Error).message||'Unable to load your onboarding checklist.');
+   setLoadError((e as Error).message||'Unable to load your review form.');
   }
- },[session]);
+ },[session,applyPayload]);
 
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  if(initialData){
+   applyPayload(initialData);
+   return;
+  }
+  void load();
+ },[initialData,applyPayload,load]);
 
  async function uploadImage(file:File){
   if(file.size>8*1024*1024){setError('Please choose an image smaller than 8 MB.');return;}
@@ -179,7 +198,7 @@ export default function OnboardingModal({
  async function uploadCvFiles(files:FileList){
   const list=Array.from(files);
   if(!list.length)return;
-  if(cvFiles.length+list.length>5){setError('You can attach up to 5 CV or portfolio documents.');return;}
+  if(cvFiles.length+list.length>5){setError('You can attach up to 5 CV or portfolio files.');return;}
   setUploadingMedia(true);
   setError('');
   try{
@@ -202,14 +221,18 @@ export default function OnboardingModal({
 
  const activeRole=data?.role||role;
  const stepLabels=activeRole==='freelancer'
-  ?['CV & Portfolio','Profile Picture','Complete Profile']
-  :['Profile Picture','Company Profile','Website or Brief'];
+  ?['CV & Work Review','Profile Picture','Basic Profile']
+  :['Profile Picture','Basic Company Info','Website or Brief'];
 
  function goStep2(){
   setError('');
   if(activeRole==='freelancer'){
    const linkCheck=normalizeAndValidateLinks(portfolioLinks);
    if(!linkCheck.ok){setError(linkCheck.error);return;}
+   if(tierSwitchRequest&&!tierSwitchAgreed){
+    setError('Please confirm you agree to our Terms and Conditions, Community Guidelines, and Support policy for your tier switch request.');
+    return;
+   }
    if(cvFiles.length===0&&linkCheck.items.length===0&&!nudgeShown){
     setNudgeShown(true);
     return;
@@ -217,7 +240,6 @@ export default function OnboardingModal({
    setStep(2);
    return;
   }
-  // Employer Step 1 -> Step 2 requires Profile Picture
   if(!featuredImage?.id){
    setError('Please upload your company logo or profile picture before continuing.');
    return;
@@ -229,15 +251,14 @@ export default function OnboardingModal({
   setError('');
   if(activeRole==='freelancer'){
    if(!featuredImage?.id){
-    setError('A profile picture is required before completing your freelancer setup.');
+    setError('A profile picture is required before submitting your basic profile.');
     return;
    }
    setStep(3);
    return;
   }
-  // Employer Step 2 -> Step 3 requires core company fields
   if(!title.trim()||!phone.trim()||!tagline.trim()||!category||!description.trim()){
-   setError('Please complete your company name, phone number, tagline, category, and description.');
+   setError('Please fill in your company name, phone number, tagline, category, and description.');
    return;
   }
   setStep(3);
@@ -254,7 +275,7 @@ export default function OnboardingModal({
    return;
   }
   if(!title.trim()||!phone.trim()||!category||!description.trim()){
-   setError('Please complete all required profile fields marked with *.');
+   setError('Please fill in all required fields marked with *.');
    return;
   }
 
@@ -264,6 +285,11 @@ export default function OnboardingModal({
    const linkCheck=normalizeAndValidateLinks(portfolioLinks);
    if(!linkCheck.ok){
     setError(linkCheck.error);
+    setStep(1);
+    return;
+   }
+   if(tierSwitchRequest&&!tierSwitchAgreed){
+    setError('Please confirm the Terms and Conditions agreement for your tier switch request.');
     setStep(1);
     return;
    }
@@ -281,6 +307,8 @@ export default function OnboardingModal({
     description:description.trim(),
     cv_attachment_ids:cvFiles.map(f=>f.id),
     portfolio_links:linkCheck.items,
+    tier_switch_request:tierSwitchRequest,
+    tier_switch_agreed:tierSwitchAgreed,
    };
   }else{
    if(!tagline.trim()){
@@ -305,7 +333,7 @@ export default function OnboardingModal({
    const existingListings=data?.status?.listings_count||0;
    const hasFirstListing=includeListing&&listingTitle.trim()!==''&&listingDescription.trim()!=='';
    if(!cleanWebsite&&existingListings===0&&!hasFirstListing){
-    setError('Provide your business website/social page OR complete your first project or job brief below so talent can verify your company.');
+    setError('Provide your business website or social page, OR submit your first project or job brief below so talent can verify your company.');
     return;
    }
    if(includeListing&&(listingTitle.trim()!==''||listingDescription.trim()!=='')&&(!listingTitle.trim()||!listingDescription.trim())){
@@ -342,7 +370,7 @@ export default function OnboardingModal({
    if(data?.profile_id)invalidateEditorCache('profile',data.profile_id,session.user?.id);
    await onCompleted();
   }catch(err){
-   setError((err as Error).message||'Could not save your profile right now. Please try again.');
+   setError((err as Error).message||'Could not submit your details right now. Please try again.');
    setBusy(false);
   }
  }
@@ -351,13 +379,16 @@ export default function OnboardingModal({
   ?(data?.options.job_categories||[])
   :(data?.options.project_categories||[]);
 
+ const trackLabel=data?.freelancer_type_label||'';
+ const isBasicTrack=Boolean(trackLabel&&!data?.is_pob_freelancer);
+
  return <div className="pob-onboarding-backdrop" role="presentation">
   <section className="pob-onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="pob-onboarding-title">
    <header className="pob-onboarding-head">
     <div>
-     <span className="eyebrow">{justVerified?'Email Verified · Welcome to POBlancer':'Complete Your POBlancer Setup'}</span>
-     <h2 id="pob-onboarding-title">{activeRole==='freelancer'?'Set Up Your Freelancer Profile & Portfolio':'Set Up Your Employer Account'}</h2>
-     <p>Everything you submit here automatically syncs to your POBlancer dashboard and WordPress account so you never have to enter it twice.</p>
+     <span className="eyebrow">{justVerified?'Email Verified · Welcome to POBlancer':'Account Review & Profile Setup'}</span>
+     <h2 id="pob-onboarding-title">{activeRole==='freelancer'?'Submit Your Credentials & Basic Profile':'Set Up Your Employer Account'}</h2>
+     <p>Upload your CV, work links, profile photo, and basic profile details for internal review. You can keep updating the rest of your profile anytime inside your dashboard.</p>
     </div>
     {onLogout&&<button type="button" className="text-button" onClick={onLogout}>Sign out</button>}
    </header>
@@ -374,26 +405,51 @@ export default function OnboardingModal({
 
    {loadError&&<div className="pob-onboarding-body">
     <p className="alert" role="alert">{loadError}</p>
-    <button type="button" className="button primary" onClick={()=>void load()}>Retry loading setup</button>
+    <button type="button" className="button primary" onClick={()=>void load()}>Retry loading form</button>
    </div>}
 
    {!data&&!loadError&&<div className="pob-onboarding-body">
-    <p role="status">Preparing your profile onboarding…</p>
+    <p role="status">Preparing your setup form…</p>
    </div>}
 
    {data&&<form className="pob-onboarding-body" onSubmit={handleFinish}>
     {error&&<p className="alert" role="alert">{error}</p>}
 
-    {/* FREELANCER STEP 1: CV & UP TO 3 PORTFOLIO LINKS */}
+    {/* FREELANCER STEP 1: CV, UP TO 3 WORK LINKS, TRACK STATUS & SWITCH REQUEST */}
     {activeRole==='freelancer'&&step===1&&<div className="pob-onboarding-pane">
+     {trackLabel&&<div className={isBasicTrack?'pob-tier-box highlighted':'pob-tier-box'}>
+      <div className="pob-tier-status">
+       <span>Selected Freelancer Track:</span>
+       <strong>{trackLabel}</strong>
+      </div>
+      {isBasicTrack&&<div className="pob-tier-upgrade">
+       <p>Any experienced independent freelancer can apply to become a <strong>POB Experienced Freelancer</strong> or <strong>POB Internally Trained Freelancer</strong>, provided the quality of your work meets POB standards and you agree to our Community Guidelines and Support policy.</p>
+       <label>Request to switch tier (Optional)
+        <select value={tierSwitchRequest} onChange={e=>{setTierSwitchRequest(e.target.value);if(!e.target.value)setTierSwitchAgreed(false);}}>
+         <option value="">Keep current track ({trackLabel})</option>
+         <option value="POB Internally Trained Freelancer">Request switch to POB Internally Trained Freelancer</option>
+         <option value="POB Experienced Freelancer">Request switch to POB Experienced Freelancer</option>
+        </select>
+       </label>
+       {tierSwitchRequest&&<label className="check">
+        <input type="checkbox" checked={tierSwitchAgreed} onChange={e=>setTierSwitchAgreed(e.target.checked)}/>
+        <span>I agree to POB quality standards, Community Guidelines, and Support terms in the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>.</span>
+       </label>}
+      </div>}
+     </div>}
+
      <div className="pob-onboarding-callout">
-      <strong>Important: Show Your Work &amp; Credentials</strong>
-      <p>Your CV and portfolio links are optional to advance, <strong>but strongly important for winning client orders</strong>. Every freelancer on POBlancer — <strong>especially POB Freelancers</strong> — is mandated to showcase their past jobs, live projects, or professional social pages.</p>
-      {data.is_pob_freelancer&&<p className="pob-badge-note">POB Freelancer ({data.freelancer_type}): Please attach your CV and share up to 3 links to your past jobs, portfolio, or social pages below.</p>}
+      <strong>Important: Submit Your CV &amp; Previous Work for QA Review</strong>
+      <p>Your CV and work links are optional to advance to the next step, <strong>but strongly important for verification and winning client orders</strong>. Every freelancer on POBlancer, <strong>especially POB Internally Trained Freelancers and POB Experienced Freelancers</strong>, is mandated to submit their past jobs, live projects, or social media pages.</p>
+      <p style={{marginTop:'8px'}}>Our Quality Assurance team will review and assess your submission before vetted CVs and non-social portfolios appear publicly, and our team may contact you regarding your review. Social media pages are used strictly for internal control and will not show publicly.</p>
+      <div className="pob-onboarding-policy-warn">
+       <strong>Do not include personal contacts or direct links:</strong> Do not put email addresses, phone numbers, WhatsApp links, or direct contact links inside your CV, resume, or portfolio submissions. Accounts with personal contact details or unapproved links may be temporarily suspended by our team.
+      </div>
+      {data.is_pob_freelancer&&<p className="pob-badge-note">Active POB Track ({trackLabel}): Attach your updated CV and submit up to 3 links to your past jobs, projects, or social pages below for QA assessment.</p>}
      </div>
 
      <div className="pob-onboarding-section">
-      <h3>1. Upload Your CV or Resume <small>(Optional but recommended · PDF, DOC, DOCX, or Image)</small></h3>
+      <h3>1. Upload Your Updated CV or Resume <small>(Recommended · PDF, DOC, DOCX, or Image · Remove personal contacts first)</small></h3>
       <label className="pob-upload-box">
        <span>{uploadingMedia?'Uploading file…':'Choose CV file(s) to upload'}</span>
        <input type="file" multiple disabled={uploadingMedia||busy} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp" onChange={e=>{if(e.target.files)void uploadCvFiles(e.target.files);e.target.value='';}}/>
@@ -407,12 +463,12 @@ export default function OnboardingModal({
      </div>
 
      <div className="pob-onboarding-section">
-      <h3>2. Past Jobs, Portfolio &amp; Social Links <small>(Up to 3 · Syncs to Dashboard &amp; Public Profile)</small></h3>
-      <p className="fine">Add websites, Behance, GitHub, LinkedIn, Instagram, or YouTube links. YouTube &amp; Instagram links also populate your Video Portfolio automatically.</p>
+      <h3>2. Past Jobs, Portfolio &amp; Social Links <small>(Up to 3 · Reviewed by Quality Assurance)</small></h3>
+      <p className="fine">Submit up to 3 links to past jobs, live websites, Behance, GitHub, LinkedIn, Instagram, or YouTube work. Do not include personal contact info, email addresses, or phone numbers.</p>
       <div className="pob-links-stack">
        {portfolioLinks.map((item,idx)=><div className="pob-link-pair" key={idx}>
-        <label>Link {idx+1} Title / Platform
-         <input type="text" maxLength={100} placeholder={idx===0?'e.g. Portfolio Website or Behance':idx===1?'e.g. Instagram Work Page':'e.g. YouTube Demo / GitHub'} value={item.title} onChange={e=>{setNudgeShown(false);setPortfolioLinks(prev=>prev.map((row,i)=>i===idx?{...row,title:e.target.value}:row));}}/>
+        <label>Work {idx+1} Label / Platform
+         <input type="text" maxLength={100} placeholder={idx===0?'e.g. Live Project or Behance Work':idx===1?'e.g. Instagram Work Page':'e.g. YouTube Demo / GitHub'} value={item.title} onChange={e=>{setNudgeShown(false);setPortfolioLinks(prev=>prev.map((row,i)=>i===idx?{...row,title:e.target.value}:row));}}/>
         </label>
         <label>URL
          <input type="text" maxLength={500} placeholder="https://…" value={item.url} onChange={e=>{setNudgeShown(false);setPortfolioLinks(prev=>prev.map((row,i)=>i===idx?{...row,url:e.target.value}:row));}}/>
@@ -422,7 +478,7 @@ export default function OnboardingModal({
      </div>
 
      {nudgeShown&&<div className="pob-onboarding-warning" role="status">
-      <strong>Showcase reminder before continuing:</strong> You have not uploaded a CV or added a portfolio/social link yet. Remember that freelancers — <strong>especially POB Freelancers</strong> — are mandated to show their past jobs or social pages. Add one above or click <em>Continue without portfolio</em> to proceed to your profile picture.
+      <strong>Reminder before continuing:</strong> You have not uploaded a CV or submitted any work or social links yet. Freelancers, <strong>especially POB Internally Trained Freelancers and POB Experienced Freelancers</strong>, are mandated to submit past jobs or social pages for internal QA assessment (without personal contact info). You can add them above or continue and upload them later from Edit Profile in your dashboard.
      </div>}
 
      <footer className="pob-onboarding-actions">
@@ -431,13 +487,17 @@ export default function OnboardingModal({
        if(nudgeShown){
         const check=normalizeAndValidateLinks(portfolioLinks);
         if(!check.ok){setError(check.error);return;}
+        if(tierSwitchRequest&&!tierSwitchAgreed){
+         setError('Please confirm the Terms and Conditions agreement for your tier switch request.');
+         return;
+        }
         setError('');
         setStep(2);
        }else{
         goStep2();
        }
       }}>
-       {uploadingMedia?'Uploading…':nudgeShown?'Continue without portfolio →':'Next: Add Profile Picture →'}
+       {uploadingMedia?'Uploading…':nudgeShown?'Continue to Profile Picture →':'Next: Add Profile Picture →'}
       </button>
      </footer>
     </div>}
@@ -446,7 +506,7 @@ export default function OnboardingModal({
     {((activeRole==='freelancer'&&step===2)||(activeRole==='employer'&&step===1))&&<div className="pob-onboarding-pane">
      <div className="pob-onboarding-section">
       <h3>{activeRole==='freelancer'?'Upload Your Profile Picture *':'Upload Company Logo or Profile Photo *'}</h3>
-      <p>A clear profile photo is <strong>required</strong> before entering the marketplace so clients and collaborators recognize who they are working with.</p>
+      <p>A clear profile photo is <strong>required</strong> before entering your workspace so clients recognize who they are working with.</p>
       <div className="pob-avatar-picker">
        <div className="pob-avatar-preview">
         {featuredImage?.url
@@ -455,10 +515,10 @@ export default function OnboardingModal({
        </div>
        <div className="pob-avatar-controls">
         <label className="button primary pob-file-trigger">
-         <span>{uploadingMedia?'Uploading photo…':featuredImage?'Replace Photo':'Upload Photo (JPG, PNG, WebP)'}</span>
+         <span>{uploadingMedia?'Uploading photo…':featuredImage?'Change Photo':'Upload Photo (JPG, PNG, WebP)'}</span>
          <input type="file" hidden disabled={uploadingMedia||busy} accept="image/jpeg,image/png,image/gif,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadImage(file);e.target.value='';}}/>
         </label>
-        <p className="fine">Recommended: Clear square headshot or brand logo, max 8 MB.</p>
+        <p className="fine">{featuredImage?'Photo uploaded and ready. You can replace it anytime.':'Recommended: Clear square headshot or brand logo, max 8 MB.'}</p>
        </div>
       </div>
      </div>
@@ -468,12 +528,12 @@ export default function OnboardingModal({
        ?<button type="button" className="button" disabled={uploadingMedia||busy} onClick={()=>{setError('');setStep(1);}}>← Back</button>
        :<span className="fine">Step 1 of 3</span>}
       <button type="button" className="button primary" disabled={uploadingMedia||busy} onClick={activeRole==='freelancer'?goStep3:goStep2}>
-       {uploadingMedia?'Uploading…':activeRole==='freelancer'?'Next: Complete Profile →':'Next: Company Details →'}
+       {uploadingMedia?'Uploading…':activeRole==='freelancer'?'Next: Basic Profile Details →':'Next: Company Details →'}
       </button>
      </footer>
     </div>}
 
-    {/* EMPLOYER STEP 2: CORE PROFILE */}
+    {/* EMPLOYER STEP 2: BASIC COMPANY PROFILE */}
     {activeRole==='employer'&&step===2&&<div className="pob-onboarding-pane">
      <div className="pob-onboarding-grid">
       <label>Company / Employer Name *
@@ -517,7 +577,7 @@ export default function OnboardingModal({
      </footer>
     </div>}
 
-    {/* FREELANCER STEP 3: COMPLETE PROFILE */}
+    {/* FREELANCER STEP 3: BASIC PROFILE SUBMISSION */}
     {activeRole==='freelancer'&&step===3&&<div className="pob-onboarding-pane">
      <div className="pob-onboarding-grid">
       <label>Full Name / Display Name *
@@ -556,15 +616,15 @@ export default function OnboardingModal({
       <label className="pob-full">City / Address
        <input type="text" value={address} placeholder="Lagos, Nigeria" onChange={e=>setAddress(e.target.value)}/>
       </label>
-      <label className="pob-full">Bio / About Your Services *
-       <textarea rows={4} required value={description} placeholder="Tell clients about your experience, services, and notable outcomes." onChange={e=>setDescription(e.target.value)}/>
+      <label className="pob-full">Bio / About Your Services * (No personal emails, phone numbers, or direct contact links)
+       <textarea rows={4} required value={description} placeholder="Tell clients about your skills, experience, and notable outcomes without sharing personal contact information." onChange={e=>setDescription(e.target.value)}/>
       </label>
      </div>
 
      <footer className="pob-onboarding-actions">
       <button type="button" className="button" disabled={busy} onClick={()=>{setError('');setStep(2);}}>← Back</button>
       <button type="submit" className="button primary" disabled={busy||uploadingMedia}>
-       {busy?'Saving Profile & Syncing…':'Complete Profile & Enter Dashboard'}
+       {busy?'Submitting for Review…':'Submit Basic Profile for Review'}
       </button>
      </footer>
     </div>}
@@ -573,7 +633,7 @@ export default function OnboardingModal({
     {activeRole==='employer'&&step===3&&<div className="pob-onboarding-pane">
      <div className="pob-onboarding-callout">
       <strong>Verify Business Legitimacy</strong>
-      <p>To keep POBlancer safe for freelancers, enter your <strong>company website or social profile</strong> OR submit your <strong>first project/job brief</strong> right below.</p>
+      <p>To keep POBlancer safe for freelancers, enter your <strong>company website or official social page</strong> OR submit your <strong>first project or job brief</strong> below.</p>
      </div>
 
      <label>Business Website or Official Social Page
@@ -614,7 +674,7 @@ export default function OnboardingModal({
      <footer className="pob-onboarding-actions">
       <button type="button" className="button" disabled={busy} onClick={()=>{setError('');setStep(2);}}>← Back</button>
       <button type="submit" className="button primary" disabled={busy||uploadingMedia}>
-       {busy?'Completing Setup…':'Finish & Open Employer Dashboard'}
+       {busy?'Submitting Details…':'Submit & Open Employer Dashboard'}
       </button>
      </footer>
     </div>}

@@ -8,6 +8,7 @@ export type PortfolioLink={title:string;url:string};
 export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:number;session:Session;disabled:boolean;onSaved:()=>Promise<void>}){
  const [rows,setRows]=useState<PortfolioLink[]>([]);
  const [revision,setRevision]=useState('');
+ const [vetted,setVetted]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [status,setStatus]=useState('');
@@ -17,6 +18,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
   try{
    const d=await api('portfolio-links?id='+id+'&context=edit',sessionNonce(session));
    setRevision(d.revision);
+   setVetted(Boolean(d.vetted));
    setRows(Array.isArray(d.items)&&d.items.length?d.items:[{title:'',url:''}]);
   }catch(e){
    setError((e as Error).message);
@@ -41,9 +43,10 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
     .filter(r=>r.title!==''||r.url!=='');
    const result=await mutate('poblancer/v1/portfolio-links',session,{id,revision,items:cleaned});
    setRevision(result.revision);
+   setVetted(Boolean(result.vetted));
    setRows(Array.isArray(result.items)&&result.items.length?result.items:[{title:'',url:''}]);
    await onSaved();
-   setStatus(result.message||'Portfolio & social links saved.');
+   setStatus(result.message||'Portfolio and work review links saved for internal review.');
   }catch(err){
    setError((err as Error).message);
   }finally{
@@ -52,22 +55,23 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
  }
 
  return <section id="portfolio-links" className="panel portfolio-editor">
-  <h2>Portfolio, Past Jobs &amp; Social Links</h2>
-  <p>Showcase up to 12 links to your completed projects, personal website, Behance, GitHub, LinkedIn, Instagram, or YouTube work. YouTube and Instagram video links are automatically synced to your Video Portfolio Gallery below.</p>
-  <p className="fine"><strong>Important:</strong> Freelancers on POBlancer — especially POB Freelancers — are expected to showcase their past jobs or social portfolio pages so clients can verify their work.</p>
+  <h2>Portfolio, Past Jobs &amp; Work Review Links</h2>
+  <p>Submit up to 12 links to your completed jobs, live projects, or social media pages. Our Quality Assurance team reviews all submitted work before vetted non-social portfolio items can appear publicly, and may contact you regarding your submission.</p>
+  <p className="fine"><strong>Important policy:</strong> Every freelancer on POBlancer, especially POB Internally Trained Freelancers and POB Experienced Freelancers, is required to submit past jobs or social pages for internal verification. Social media links stay internal and are never displayed publicly. Do not include personal contact details (emails, phone numbers, WhatsApp links, or direct contact links) inside your CV or portfolio links, as violations may lead to temporary account suspension.</p>
+  {revision&&<p className="fine">QA status: <strong>{vetted?'Approved for public display (non-social links only)':'Pending internal QA review'}</strong></p>}
 
   {error&&<p className="alert" role="alert">{error} <button className="text-button" type="button" onClick={()=>void load()}>Reload links</button></p>}
   {!revision&&!error&&<p role="status">Loading portfolio links…</p>}
 
   {revision&&<form onSubmit={handleSave}>
    <fieldset disabled={busy||disabled}>
-    <legend className="home-visually-hidden">Portfolio and social links</legend>
+    <legend className="home-visually-hidden">Portfolio and work review links</legend>
     {rows.map((r,i)=><div className="portfolio-edit-row" key={i}>
-     <h3>Portfolio or Social Link {i+1}</h3>
+     <h3>Work or Social Link {i+1}</h3>
      <label>Label or Platform
-      <input type="text" value={r.title} maxLength={100} placeholder="e.g. Behance Portfolio, Client Website, Instagram Page" onChange={e=>update(i,{title:e.target.value})}/>
+      <input type="text" value={r.title} maxLength={100} placeholder="e.g. Past Client Project, Behance Work, Instagram Page" onChange={e=>update(i,{title:e.target.value})}/>
      </label>
-     <label>Link URL
+     <label>Link URL (No personal phone, email, or WhatsApp contact links)
       <input type="url" value={r.url} maxLength={500} placeholder="https://…" onChange={e=>update(i,{url:e.target.value})}/>
      </label>
      <div className="listing-toolbar">
@@ -77,7 +81,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
     </div>)}
     <div className="listing-toolbar">
      <button type="button" className="button" disabled={rows.length>=12} onClick={()=>setRows([...rows,{title:'',url:''}])}>Add Another Link</button>
-     <button type="submit" className="button primary">{busy?'Saving…':'Save portfolio links'}</button>
+     <button type="submit" className="button primary">{busy?'Saving…':'Submit Links for QA Review'}</button>
     </div>
    </fieldset>
   </form>}

@@ -3,16 +3,21 @@ import Link from 'next/link';
 import FreelancerWelcomeVideo from './FreelancerWelcomeVideo';
 import {publicReactLink} from '../lib/public-routes.mjs';
 import {sanitizeCustomerMessage} from '../lib/friendly-messages.mjs';
-import {getCachedRegistrationForm, fetchRegistrationForm, prefetchRegistrationForm} from '../lib/registration-cache.mjs';
+import {getCachedRegistrationForm, setCachedRegistrationForm, fetchRegistrationForm, prefetchRegistrationForm} from '../lib/registration-cache.mjs';
 import {useEffect,useRef,useState} from 'react';
 type Registration={role:string;home:string;native_url:string;state:'form'|'authenticated'|'closed'|'verification';html?:string;providers_html?:string;provider_handoff?:boolean};
-export default function Registration({initialRole}:{initialRole:'freelancer'|'employer'}){
- const [role,setRole]=useState(initialRole),[schema,setSchema]=useState<Registration|null>(()=>getCachedRegistrationForm(initialRole)),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+type InitialSchemas={freelancer?:Registration|null;employer?:Registration|null};
+export default function Registration({initialRole,initialSchemas}:{initialRole:'freelancer'|'employer';initialSchemas?:InitialSchemas}){
+ const [role,setRole]=useState(initialRole),[schema,setSchema]=useState<Registration|null>(()=>{
+  if(initialSchemas?.freelancer?.state==='form')setCachedRegistrationForm('freelancer',initialSchemas.freelancer);
+  if(initialSchemas?.employer?.state==='form')setCachedRegistrationForm('employer',initialSchemas.employer);
+  return getCachedRegistrationForm(initialRole)||initialSchemas?.[initialRole]||null;
+ }),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const host=useRef<HTMLDivElement>(null),result=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{
   let active=true;
   const controller=new AbortController();
-  const cached=getCachedRegistrationForm(role);
+  const cached=getCachedRegistrationForm(role)||initialSchemas?.[role]||null;
   if(cached){
    setSchema(cached);
    setError('');
@@ -22,18 +27,23 @@ export default function Registration({initialRole}:{initialRole:'freelancer'|'em
   }
   if(result.current)result.current.textContent='';
 
-  fetchRegistrationForm(role,{signal:controller.signal})
-   .then(out=>{
-    if(!active)return;
-    setSchema(out);
-    const otherRole = role === 'freelancer' ? 'employer' : 'freelancer';
-    prefetchRegistrationForm(otherRole);
-   })
-   .catch(e=>{
-    if(active&&e.name!=='AbortError'){
-     if(!cached)setError(sanitizeCustomerMessage(e.message,'register'));
-    }
-   });
+  if(!cached){
+   fetchRegistrationForm(role,{signal:controller.signal})
+    .then(out=>{
+     if(!active)return;
+     setSchema(out);
+     const otherRole = role === 'freelancer' ? 'employer' : 'freelancer';
+     prefetchRegistrationForm(otherRole);
+    })
+    .catch(e=>{
+     if(active&&e.name!=='AbortError'){
+      if(!cached)setError(sanitizeCustomerMessage(e.message,'register'));
+     }
+    });
+  }else{
+   const otherRole = role === 'freelancer' ? 'employer' : 'freelancer';
+   prefetchRegistrationForm(otherRole);
+  }
 
   return()=>{
    active=false;

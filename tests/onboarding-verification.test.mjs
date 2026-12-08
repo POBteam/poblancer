@@ -35,20 +35,37 @@ test('email verification routes and resend login flow exist', () => {
   assert.match(loginPage, /\/api\/resend-verification/);
 });
 
-test('onboarding modal enforces photo/profile and includes freelancer CV + 3 portfolio showcase guidance', () => {
+test('onboarding modal enforces photo/profile, internal QA policy, tier switch, and avoids em-dashes and WordPress copy', () => {
   const modal = fs.readFileSync('src/components/OnboardingModal.tsx', 'utf8');
   assert.match(modal, /role="dialog"/);
   assert.match(modal, /aria-modal="true"/);
-  assert.match(modal, /POB Freelancers/i);
-  assert.match(modal, /mandated to show/i);
+  assert.match(modal, /POB Internally Trained Freelancer/);
+  assert.match(modal, /POB Experienced Freelancer/);
+  assert.match(modal, /mandated to submit/i);
+  assert.match(modal, /Quality Assurance team/i);
+  assert.match(modal, /Do not include personal contacts/i);
+  assert.match(modal, /temporarily suspended/i);
+  assert.match(modal, /tierSwitchRequest/);
   assert.match(modal, /cv_attachment_ids/);
   assert.match(modal, /portfolio_links/);
   assert.match(modal, /featured_image_id/);
   assert.match(modal, /poblancer\/v1\/onboarding/);
   assert.match(modal, /first_listing/);
+  assert.doesNotMatch(modal, /—/);
+  assert.doesNotMatch(modal, /WordPress/i);
+  assert.doesNotMatch(modal, /showcase/i);
+
+  const portfolioEditor = fs.readFileSync('src/components/PortfolioLinksEditor.tsx', 'utf8');
+  assert.doesNotMatch(portfolioEditor, /—/);
+  assert.doesNotMatch(portfolioEditor, /showcase/i);
+  assert.match(portfolioEditor, /Quality Assurance/i);
 
   const editor = fs.readFileSync('src/components/Editor.tsx', 'utf8');
   assert.match(editor, /PortfolioLinksEditor/);
+  assert.match(editor, /editor-file-thumb/);
+
+  const registerPage = fs.readFileSync('src/app/register/page.tsx', 'utf8');
+  assert.match(registerPage, /initialSchemas/);
 
   const profile = fs.readFileSync('src/components/public/FreelancerProfile.tsx', 'utf8');
   assert.match(profile, /PublicPortfolioLinks/);
@@ -59,9 +76,11 @@ test('onboarding modal enforces photo/profile and includes freelancer CV + 3 por
   const workspace = fs.readFileSync('src/components/Workspace.tsx', 'utf8');
   assert.match(workspace, /data\.onboarding\?\.required \? false/);
   assert.match(workspace, /suppressAutoLaunch=\{\!\!data\.onboarding\?\.required\}/);
+  assert.match(workspace, /Basic submission for internal review completed/i);
 
   const css = fs.readFileSync('src/app/globals.css', 'utf8');
   assert.match(css, /\.pob-onboarding-backdrop\{[^}]*z-index:9995/);
   assert.match(css, /\.pob-onboarding-dialog \.button,[^}]*white-space:normal/);
   assert.match(css, /\.pob-onboarding-body\{[^}]*overflow-y:auto/);
+  assert.match(css, /\.pob-onboarding-callout>strong/);
 });

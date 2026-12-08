@@ -126,10 +126,16 @@ final class POB_Workspace {
             set_transient($key,$data,20);
         }
         $support = class_exists('POB_Support') ? POB_Support::read() : null;
+        $onboarding = class_exists('POB_Onboarding') ? POB_Onboarding::status($owner, $role, $admin) : null;
+        $onboarding_data = ($onboarding && !empty($onboarding['required']) && method_exists('POB_Onboarding', 'payload'))
+            ? POB_Onboarding::payload($owner, $employer)
+            : null;
+        if (is_wp_error($onboarding_data)) $onboarding_data = null;
         $avatar = ($profile && has_post_thumbnail($profile)) ? get_the_post_thumbnail_url($profile, 'thumbnail') : '';
         return array_merge($data,[
             'support'=>$support instanceof WP_REST_Response ? $support->get_data() : null,
-            'onboarding'=>class_exists('POB_Onboarding') ? POB_Onboarding::status($owner, $role, $admin) : null,
+            'onboarding'=>$onboarding,
+            'onboarding_data'=>$onboarding_data,
             'user'=>['name'=>$user->display_name,'role'=>$role,'admin'=>$admin,'profile_url'=>$profile ? get_permalink($profile) : null,
                 'avatar'=>$avatar ?: get_avatar_url($user->ID,['size'=>80])],
             'menu'=>self::menu($role), 'currency'=>function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : null,
