@@ -55,4 +55,13 @@ test('onboarding modal enforces photo/profile and includes freelancer CV + 3 por
 
   const tour = fs.readFileSync('src/components/DashboardTour.tsx', 'utf8');
   assert.match(tour, /suppressAutoLaunch/);
+
+  const workspace = fs.readFileSync('src/components/Workspace.tsx', 'utf8');
+  assert.match(workspace, /data\.onboarding\?\.required \? false/);
+  assert.match(workspace, /suppressAutoLaunch=\{\!\!data\.onboarding\?\.required\}/);
+
+  const css = fs.readFileSync('src/app/globals.css', 'utf8');
+  assert.match(css, /\.pob-onboarding-backdrop\{[^}]*z-index:9995/);
+  assert.match(css, /\.pob-onboarding-dialog \.button,[^}]*white-space:normal/);
+  assert.match(css, /\.pob-onboarding-body\{[^}]*overflow-y:auto/);
 });

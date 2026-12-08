@@ -88,7 +88,7 @@ final class POB_Onboarding {
             $listings_count = self::count_employer_listings($owner);
             $has_legitimacy = $website !== '' || $listings_count > 0;
 
-            $required = !$admin && ($pending_flag || !$has_picture || !$has_bio || !$has_category || !$has_tagline || ($completed_at === '' && !$has_legitimacy));
+            $required = !$admin && ($pending_flag || !$has_picture || !$has_bio);
             return [
                 'required'          => $required,
                 'role'              => 'employer',
@@ -111,7 +111,7 @@ final class POB_Onboarding {
         $videos = is_array($raw_videos) ? array_values(array_filter($raw_videos)) : [];
         $freelancer_type = (string) get_post_meta($profile_id, '_freelancer_freelancer_type', true);
 
-        $required = !$admin && ($pending_flag || !$has_picture || ($completed_at === '' && (!$has_bio || !$has_category)));
+        $required = !$admin && ($pending_flag || !$has_picture || !$has_bio);
         return [
             'required'          => $required,
             'role'              => 'freelancer',
