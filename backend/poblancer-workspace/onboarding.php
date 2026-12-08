@@ -107,7 +107,8 @@ final class POB_Onboarding {
         $has_category = !is_wp_error($cats) && !empty($cats);
         $cv_files = self::attachment_files(get_post_meta($profile_id, '_freelancer_cv_attachment', true));
         $portfolio_links = class_exists('POB_Portfolio_Links') ? POB_Portfolio_Links::rows($profile_id) : [];
-        $videos = class_exists('POB_Video_Portfolio') ? (array) get_post_meta($profile_id, POB_Video_Portfolio::META, true) : [];
+        $raw_videos = class_exists('POB_Video_Portfolio') ? get_post_meta($profile_id, POB_Video_Portfolio::META, true) : [];
+        $videos = is_array($raw_videos) ? array_values(array_filter($raw_videos)) : [];
         $freelancer_type = (string) get_post_meta($profile_id, '_freelancer_freelancer_type', true);
 
         $required = !$admin && ($pending_flag || !$has_picture || ($completed_at === '' && (!$has_bio || !$has_category)));
@@ -126,11 +127,11 @@ final class POB_Onboarding {
         ];
     }
 
-    private static function term_options($taxonomy, $limit = 60) {
-        $terms = get_terms([
+    private static function term_options($taxonomy, $limit = 60, $args = []) {
+        $terms = get_terms(array_merge([
             'taxonomy' => $taxonomy, 'hide_empty' => false,
             'hierarchical' => false, 'number' => $limit, 'update_term_meta_cache' => false,
-        ]);
+        ], $args));
         if (is_wp_error($terms) || !is_array($terms)) return [];
         return array_map(fn($t) => [
             'value' => (string) $t->term_id,
@@ -162,7 +163,7 @@ final class POB_Onboarding {
 
         $locations = wp_get_object_terms($profile_id, 'location', ['update_term_meta_cache' => false]);
         $loc_id = '';
-        $loc_options = self::term_options('location', 80);
+        $loc_options = self::term_options('location', 80, ['orderby' => 'count', 'order' => 'DESC']);
         if (!is_wp_error($locations) && !empty($locations)) {
             $depth = -1;
             foreach ($locations as $term) {
