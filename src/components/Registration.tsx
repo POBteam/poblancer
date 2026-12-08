@@ -9,10 +9,13 @@ type Registration={role:string;home:string;native_url:string;state:'form'|'authe
 type InitialSchemas={freelancer?:Registration|null;employer?:Registration|null};
 export default function Registration({initialRole,initialSchemas}:{initialRole:'freelancer'|'employer';initialSchemas?:InitialSchemas}){
  const [role,setRole]=useState(initialRole),[schema,setSchema]=useState<Registration|null>(()=>{
-  if(initialSchemas?.freelancer?.state==='form')setCachedRegistrationForm('freelancer',initialSchemas.freelancer);
-  if(initialSchemas?.employer?.state==='form')setCachedRegistrationForm('employer',initialSchemas.employer);
   return getCachedRegistrationForm(initialRole)||initialSchemas?.[initialRole]||null;
  }),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{
+  if(typeof window==='undefined')return;
+  if(initialSchemas?.freelancer?.state==='form')setCachedRegistrationForm('freelancer',initialSchemas.freelancer);
+  if(initialSchemas?.employer?.state==='form')setCachedRegistrationForm('employer',initialSchemas.employer);
+ },[initialSchemas]);
  const host=useRef<HTMLDivElement>(null),result=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{
   let active=true;
