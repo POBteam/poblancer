@@ -89,7 +89,7 @@ export default function VerifyEmail(){
   }
  }
 
- return <div className="login-layout">
+ return <div className="login-layout verify-email-layout">
   <aside className="login-story">
    <a href="/"><img className="brand-image" src="/brand.png" alt="POBlancer"/></a>
    <div className="registration-story-content">
