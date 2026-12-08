@@ -37,7 +37,11 @@ final class POB_Profile {
             if($f['type']==='wp_freeio_file'){
                 $ids=array_filter(array_map('absint',(array)$value));$existing=[];foreach((array)get_post_meta($c['id'],$key,true) as $k=>$file)$existing[]=is_numeric($k)&&!is_numeric($file)?(int)$k:(is_numeric($file)?(int)$file:attachment_url_to_postid($file));
                 if(count($ids)>max(1,(int)($f['file_limit']??10))||empty($f['file_multiple'])&&count($ids)>1)return new WP_Error('pob_media','Too many files.',['status'=>422]);
-                foreach($ids as $attachment){if(get_post_type($attachment)!=='attachment'||(int)get_post_field('post_author',$attachment)!==get_current_user_id()&&!in_array($attachment,$existing,true))return new WP_Error('pob_media','Upload a file owned by this account.',['status'=>403]);if(!empty($f['allow_mime_types'])&&!in_array(get_post_mime_type($attachment),$f['allow_mime_types'],true))return new WP_Error('pob_media','This file type is not allowed.',['status'=>422]);}
+                foreach($ids as $attachment){if(get_post_type($attachment)!=='attachment'||(int)get_post_field('post_author',$attachment)!==get_current_user_id()&&!in_array($attachment,$existing,true))return new WP_Error('pob_media','Upload a file owned by this account.',['status'=>403]);
+                    $allowed_mimes=!empty($f['allow_mime_types'])?$f['allow_mime_types']:[];
+                    if($key===$c['prefix'].'featured_image')$allowed_mimes=array_unique(array_merge($allowed_mimes,['image/jpeg','image/png','image/gif','image/webp']));
+                    if($allowed_mimes&&!in_array(get_post_mime_type($attachment),$allowed_mimes,true))return new WP_Error('pob_media','This file type is not allowed.',['status'=>422]);
+                }
                 $posted['current_'.$key]=!empty($f['file_multiple'])?array_values($ids):($ids?reset($ids):'');
             }
             $posted[$key]=$value;if($f['type']==='wp_freeio_profile_url')$posted['profile_url_slug']=sanitize_title($value);
@@ -52,6 +56,8 @@ final class POB_Profile {
             WP_Freeio_User::process_change_profile();if($c['role']==='freelancer')WP_Freeio_User::process_change_resume();
             foreach(array_slice($_SESSION['messages']??[],$before) as $message)if(($message[0]??'')==='danger')return new WP_Error('pob_save',wp_strip_all_tags($message[1]),['status'=>422]);
             $featured=$posted['current_'.$c['prefix'].'featured_image']??null;if($featured!==null){if($featured)set_post_thumbnail($c['id'],is_array($featured)?reset($featured):$featured);else delete_post_thumbnail($c['id']);}
+            if($c['role']==='freelancer'&&method_exists('WP_Freeio_User','compute_profile_percent')){$percent=WP_Freeio_User::compute_profile_percent($c['id']);if(isset($percent['percent']))update_post_meta($c['id'],'_freelancer_profile_percent',$percent['percent']);}
+            delete_transient('pobws_'.POB_Workspace::VERSION.'_'.get_current_user_id().'_'.$c['owner'].'_'.$c['role']);
             $updated=self::context();return ['ok'=>true,'id'=>$c['id'],'status'=>'profile','revision'=>$updated['revision'],'message'=>'Profile has been successfully updated.'];
         }finally{remove_filter('cmb2_sanitize_wp_freeio_file',$filter,999);$_POST=$old;$_FILES=$old_files;}
     }

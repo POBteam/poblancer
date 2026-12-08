@@ -9,6 +9,28 @@ if (!defined('POB_WORKSPACE_ENABLED')) {
     define('POB_WORKSPACE_ENABLED', true);
 }
 
+function pob_next_frontend_url() {
+    $is_local = wp_get_environment_type() === 'local' || strpos(home_url('/'), 'poblancer.local') !== false;
+    $configured = trim((string) get_option('pob_frontend_origin', ''));
+    if ($is_local) {
+        if ($configured) {
+            $parsed = wp_parse_url($configured);
+            if (!empty($parsed['scheme']) && !empty($parsed['host'])) {
+                return rtrim($parsed['scheme'] . '://' . $parsed['host'] . (!empty($parsed['port']) ? ':' . $parsed['port'] : ''), '/');
+            }
+        }
+        return 'http://localhost:3101';
+    }
+    if ($configured) {
+        $parsed = wp_parse_url($configured);
+        $host = strtolower($parsed['host'] ?? '');
+        if ($host && in_array($host, ['pob.com.ng', 'www.pob.com.ng'], true) && empty($parsed['port'])) {
+            return 'https://' . $host;
+        }
+    }
+    return 'https://pob.com.ng';
+}
+
 function pob_next_allowed_origins() {
     $configured = get_option('pob_frontend_origin', '');
     $origins = [
@@ -30,6 +52,73 @@ function pob_next_allowed_origins() {
     return array_unique(array_filter($origins));
 }
 
+// Rewrite WP Freeio email verification & onboarding links to the decoupled frontend domain (https://pob.com.ng)
+add_filter('wp-freeio-render-emails-vars', function($output, $args, $key, $type) {
+    if ($type !== 'content' || !is_string($output) || $output === '') {
+        return $output;
+    }
+    $frontend = pob_next_frontend_url();
+
+    if ($key === 'user_register_need_approve' && !empty($args['user_obj']->ID)) {
+        $user_id = (int) $args['user_obj']->ID;
+        $code = (string) get_user_meta($user_id, 'account_approve_key', true);
+        if ($code !== '') {
+            $verify_url = add_query_arg([
+                'user_id'     => $user_id,
+                'approve-key' => $code,
+            ], $frontend . '/verify-email');
+            if (class_exists('WP_Freeio_Email')) {
+                $wp_approve_url = WP_Freeio_Email::approve_url($args);
+                if ($wp_approve_url) {
+                    $output = str_replace(
+                        [esc_url($wp_approve_url), str_replace('&', '&amp;', $wp_approve_url), $wp_approve_url],
+                        $verify_url,
+                        $output
+                    );
+                }
+            }
+            $wp_host = preg_quote((string) wp_parse_url(home_url('/'), PHP_URL_HOST), '#');
+            if ($wp_host) {
+                $output = preg_replace(
+                    '#https?://' . $wp_host . '/[^"\'\s<]*\?action=wp_freeio_approve_user[^"\'\s<]*#i',
+                    $verify_url,
+                    $output
+                );
+            }
+        }
+    }
+
+    if (in_array($key, ['user_register_approved', 'user_register_auto_approve', 'user_register_need_approve'], true)) {
+        $home_no_slash = untrailingslashit(home_url('/'));
+        $home_slash = trailingslashit(home_url('/'));
+        $replacements = [
+            $home_slash . 'profile/' => $frontend . '/workspace#profile',
+            $home_slash . 'profile'  => $frontend . '/workspace#profile',
+            $home_slash . 'terms/'   => $frontend . '/terms/',
+            $home_slash . 'terms'    => $frontend . '/terms/',
+            $home_slash . 'login/'   => $frontend . '/login',
+            $home_slash . 'login'    => $frontend . '/login',
+            $home_slash . 'freelancer-dashboard/' => $frontend . '/workspace',
+            $home_slash . 'employer-dashboard/'   => $frontend . '/workspace',
+            $home_slash . 'pob-workspace/'        => $frontend . '/workspace',
+        ];
+        if (class_exists('WP_Freeio_Email') && !empty($args['user_obj'])) {
+            $dash = WP_Freeio_Email::dashboard_url($args);
+            if ($dash) {
+                $replacements[$dash] = $frontend . '/workspace';
+            }
+        }
+        $output = str_replace(array_keys($replacements), array_values($replacements), $output);
+        $output = str_replace(
+            ['href="' . $home_slash . '"', 'href="' . $home_no_slash . '"'],
+            ['href="' . esc_url($frontend . '/') . '"', 'href="' . esc_url($frontend) . '"'],
+            $output
+        );
+    }
+
+    return $output;
+}, 20, 4);
+
 // 1. Capture authenticated user ID from valid WordPress auth cookie before REST core resets it for non-nonce requests
 add_filter('determine_current_user', function($user_id) {
     if (!empty($user_id)) {
@@ -44,6 +133,8 @@ add_filter('rest_authentication_errors', function($result) {
     if (strpos($rest_route, '/poblancer/v1/login') !== false ||
         strpos($rest_route, '/poblancer/v1/logout') !== false ||
         strpos($rest_route, '/poblancer/v1/register') !== false ||
+        strpos($rest_route, '/poblancer/v1/verify-email') !== false ||
+        strpos($rest_route, '/poblancer/v1/resend-verification') !== false ||
         strpos($rest_route, '/poblancer/v1/session') !== false ||
         strpos($rest_route, '/poblancer/v1/workspace') !== false ||
         strpos($rest_route, '/poblancer/v1/registration-form') !== false) {
@@ -186,6 +277,13 @@ function pob_next_login($request = null) {
             $error_message = "We couldn't find an account matching those details. Please check your email or username and try again.";
         } elseif ($code === 'incorrect_password') {
             $error_message = "The password you entered is incorrect. Please check your password or use 'Forgotten password' to reset it.";
+        } elseif ($code === 'pending_approval') {
+            $error_message = "Your email address is not verified yet. Please check your inbox and spam folder for the verification link, or request a new verification email below.";
+            wp_send_json([
+                'authenticated' => false,
+                'pending_verification' => true,
+                'message' => $error_message,
+            ], 403);
         } elseif (in_array($code, ['empty_username', 'empty_password'], true)) {
             $error_message = "Please enter both your email or username and your password.";
         } else {
@@ -263,6 +361,9 @@ function pob_next_register($request = null) {
             $_REQUEST[$k] = $v;
         }
     }
+    // Ensure WP_Freeio_User::registration_save() runs the email_approve verification flow
+    $_POST['action'] = 'wp_freeio_ajax_registernew';
+    $_REQUEST['action'] = 'wp_freeio_ajax_registernew';
     try {
         if (class_exists('WP_Freeio_User')) {
             WP_Freeio_User::process_register_new();
@@ -277,7 +378,179 @@ function pob_next_register($request = null) {
     }
 }
 
-foreach (['pob_next_session', 'pob_next_login', 'pob_next_logout', 'pob_next_registration', 'pob_next_register'] as $action) {
+function pob_next_verify_email($request = null) {
+    pob_next_guard();
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        wp_send_json(['verified' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    $params = [];
+    if ($request instanceof WP_REST_Request) {
+        $params = $request->get_params();
+    } else {
+        $raw = file_get_contents('php://input');
+        $json = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        $params = is_array($json) ? $json : $_POST;
+    }
+
+    $user_id = absint($params['user_id'] ?? 0);
+    $approve_key = sanitize_text_field(wp_unslash((string) ($params['approve_key'] ?? $params['approve-key'] ?? '')));
+
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $rate_key = 'pob_verify_' . hash_hmac('sha256', $ip . ':' . $user_id, wp_salt('auth'));
+    $attempts = (int) get_transient($rate_key);
+    if ($attempts >= 10) {
+        wp_send_json([
+            'verified' => false,
+            'authenticated' => false,
+            'message' => 'Too many verification attempts. Please wait 15 minutes before trying again.',
+        ], 429);
+    }
+
+    if (!$user_id || $approve_key === '') {
+        set_transient($rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS);
+        wp_send_json([
+            'verified' => false,
+            'authenticated' => false,
+            'message' => 'This verification link is incomplete or invalid. Please open the full link from your email.',
+        ], 400);
+    }
+
+    $user = get_user_by('ID', $user_id);
+    if (!$user || !class_exists('WP_Freeio_User')) {
+        set_transient($rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS);
+        wp_send_json([
+            'verified' => false,
+            'authenticated' => false,
+            'message' => 'We could not find an account for this verification link.',
+        ], 404);
+    }
+
+    if (empty(get_current_user_id()) && !empty($GLOBALS['pob_authenticated_user_id'])) {
+        wp_set_current_user($GLOBALS['pob_authenticated_user_id']);
+    }
+
+    $status = WP_Freeio_User::get_user_status($user_id);
+    $role = WP_Freeio_User::is_employer($user_id) ? 'employer' : 'freelancer';
+
+    if ($status === 'approved') {
+        $current_id = (int) get_current_user_id();
+        if ($current_id === $user_id) {
+            wp_send_json([
+                'verified'         => true,
+                'already_verified' => true,
+                'authenticated'    => true,
+                'role'             => $role,
+                'user'             => ['id' => $user->ID, 'name' => $user->display_name],
+                'redirect'         => '/workspace',
+                'message'          => 'Your email is already verified. Taking you to your dashboard…',
+            ]);
+        }
+        wp_send_json([
+            'verified'         => true,
+            'already_verified' => true,
+            'authenticated'    => false,
+            'role'             => $role,
+            'message'          => 'Your email address has already been verified. Please sign in to access your dashboard.',
+        ]);
+    }
+
+    if ($status === 'denied') {
+        wp_send_json([
+            'verified'      => false,
+            'authenticated' => false,
+            'message'       => 'This account cannot be activated. Please contact our support team.',
+        ], 403);
+    }
+
+    $stored_key = (string) get_user_meta($user_id, 'account_approve_key', true);
+    if ($stored_key === '' || !hash_equals($stored_key, $approve_key)) {
+        set_transient($rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS);
+        wp_send_json([
+            'verified'      => false,
+            'authenticated' => false,
+            'message'       => 'This verification link is invalid or has expired. Please request a new verification email.',
+        ], 400);
+    }
+
+    delete_transient($rate_key);
+
+    // Approve account via WP Freeio (activates user, publishes listing, clears key, sends approved email)
+    WP_Freeio_User::update_user_status($user_id, 'approve');
+
+    if (!get_user_meta($user_id, '_pob_onboarding_completed', true)) {
+        update_user_meta($user_id, '_pob_onboarding_pending', '1');
+    }
+
+    // Clear workspace snapshot transient so first dashboard load sees live approved state
+    if (class_exists('POB_Workspace')) {
+        delete_transient('pobws_' . POB_Workspace::VERSION . '_' . $user_id . '_' . $user_id . '_' . $role);
+    }
+
+    // Log the user directly into their verified account
+    wp_set_current_user($user_id);
+    wp_set_auth_cookie($user_id, true, is_ssl());
+
+    wp_send_json([
+        'verified'      => true,
+        'authenticated' => true,
+        'role'          => $role,
+        'user'          => ['id' => $user->ID, 'name' => $user->display_name],
+        'nonce'         => wp_create_nonce('wp_rest'),
+        'redirect'      => '/workspace?verified=1',
+        'message'       => 'Your email is verified! Signing you in to complete your profile…',
+    ]);
+}
+
+function pob_next_resend_verification($request = null) {
+    pob_next_guard();
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        wp_send_json(['sent' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    $params = [];
+    if ($request instanceof WP_REST_Request) {
+        $params = $request->get_params();
+    } else {
+        $raw = file_get_contents('php://input');
+        $json = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        $params = is_array($json) ? $json : $_POST;
+    }
+
+    $log = sanitize_text_field(wp_unslash((string) ($params['log'] ?? '')));
+    if ($log === '') {
+        wp_send_json(['sent' => false, 'message' => 'Enter your email address or username first.'], 422);
+    }
+
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $rate_key = 'pob_resend_' . hash_hmac('sha256', $ip . ':' . strtolower($log), wp_salt('auth'));
+    if (get_transient($rate_key)) {
+        wp_send_json([
+            'sent'    => false,
+            'message' => 'Please wait a minute before requesting another verification email.',
+        ], 429);
+    }
+    set_transient($rate_key, 1, 60);
+
+    $user = is_email($log) ? get_user_by('email', $log) : get_user_by('login', $log);
+    if ($user && class_exists('WP_Freeio_User') && class_exists('WP_Freeio_Email') && WP_Freeio_User::get_user_status($user->ID) === 'pending') {
+        $code = (string) get_user_meta($user->ID, 'account_approve_key', true);
+        if ($code === '' && class_exists('WP_Freeio_Mixes')) {
+            $code = WP_Freeio_Mixes::random_key();
+            update_user_meta($user->ID, 'account_approve_key', $code);
+        }
+        $subject = WP_Freeio_Email::render_email_vars(['user_obj' => $user], 'user_register_need_approve', 'subject');
+        $content = WP_Freeio_Email::render_email_vars(['user_obj' => $user], 'user_register_need_approve', 'content');
+        $email_from = get_option('admin_email', false);
+        $headers = sprintf("From: %s <%s>\r\n Content-type: text/html", get_bloginfo('name'), $email_from);
+        WP_Freeio_Email::wp_mail(stripslashes($user->user_email), $subject, $content, $headers);
+    }
+
+    wp_send_json([
+        'sent'    => true,
+        'message' => 'If an unverified account matches those details, a new verification link has been sent to your email address.',
+    ]);
+}
+
+foreach (['pob_next_session', 'pob_next_login', 'pob_next_logout', 'pob_next_registration', 'pob_next_register', 'pob_next_verify_email', 'pob_next_resend_verification'] as $action) {
     add_action('wp_ajax_' . $action, $action);
     add_action('wp_ajax_nopriv_' . $action, $action);
 }
@@ -285,7 +558,7 @@ foreach (['pob_next_session', 'pob_next_login', 'pob_next_logout', 'pob_next_reg
 // Support direct frontend endpoints outside /wp-admin/
 add_action('wp_loaded', function() {
     $action = $_GET['pob_ajax'] ?? $_POST['pob_ajax'] ?? '';
-    if (in_array($action, ['pob_next_session', 'pob_next_login', 'pob_next_logout', 'pob_next_registration', 'pob_next_register'], true)) {
+    if (in_array($action, ['pob_next_session', 'pob_next_login', 'pob_next_logout', 'pob_next_registration', 'pob_next_register', 'pob_next_verify_email', 'pob_next_resend_verification'], true)) {
         call_user_func($action);
         exit;
     }
@@ -367,6 +640,16 @@ add_action('rest_api_init', function() {
     register_rest_route('poblancer/v1', '/register', [
         'methods'             => 'POST',
         'callback'            => 'pob_next_register',
+        'permission_callback' => '__return_true',
+    ]);
+    register_rest_route('poblancer/v1', '/verify-email', [
+        'methods'             => 'POST',
+        'callback'            => 'pob_next_verify_email',
+        'permission_callback' => '__return_true',
+    ]);
+    register_rest_route('poblancer/v1', '/resend-verification', [
+        'methods'             => 'POST',
+        'callback'            => 'pob_next_resend_verification',
         'permission_callback' => '__return_true',
     ]);
 });

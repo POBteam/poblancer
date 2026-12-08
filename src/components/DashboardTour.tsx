@@ -175,10 +175,11 @@ interface DashboardTourProps {
   role: 'freelancer' | 'employer';
   userName?: string;
   isOpen?: boolean;
+  suppressAutoLaunch?: boolean;
   onClose?: () => void;
 }
 
-export default function DashboardTour({ role, userName, isOpen: externalOpen, onClose }: DashboardTourProps) {
+export default function DashboardTour({ role, userName, isOpen: externalOpen, suppressAutoLaunch = false, onClose }: DashboardTourProps) {
   const steps = role === 'employer' ? EMPLOYER_STEPS : FREELANCER_STEPS;
   const storageKey = `poblancer_tour_${role}_completed`;
   
@@ -198,7 +199,7 @@ export default function DashboardTour({ role, userName, isOpen: externalOpen, on
     if (typeof window === 'undefined') return;
     try {
       const completed = localStorage.getItem(storageKey);
-      if (!completed && externalOpen === undefined) {
+      if (!completed && externalOpen === undefined && !suppressAutoLaunch) {
         // Auto launch on first visit after dashboard loads
         const timer = setTimeout(() => {
           setInternalOpen(true);
@@ -208,7 +209,7 @@ export default function DashboardTour({ role, userName, isOpen: externalOpen, on
     } catch {
       // Ignore storage errors in private browsing
     }
-  }, [storageKey, externalOpen]);
+  }, [storageKey, externalOpen, suppressAutoLaunch]);
 
   // Screen size listener
   useEffect(() => {

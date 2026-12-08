@@ -126,10 +126,12 @@ final class POB_Workspace {
             set_transient($key,$data,20);
         }
         $support = class_exists('POB_Support') ? POB_Support::read() : null;
+        $avatar = ($profile && has_post_thumbnail($profile)) ? get_the_post_thumbnail_url($profile, 'thumbnail') : '';
         return array_merge($data,[
             'support'=>$support instanceof WP_REST_Response ? $support->get_data() : null,
+            'onboarding'=>class_exists('POB_Onboarding') ? POB_Onboarding::status($owner, $role, $admin) : null,
             'user'=>['name'=>$user->display_name,'role'=>$role,'admin'=>$admin,'profile_url'=>$profile ? get_permalink($profile) : null,
-                'avatar'=>get_avatar_url($user->ID,['size'=>80])],
+                'avatar'=>$avatar ?: get_avatar_url($user->ID,['size'=>80])],
             'menu'=>self::menu($role), 'currency'=>function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : null,
             'native_dashboard'=>home_url('/'.$role.'-dashboard/'),
             'logout'=>wp_logout_url(home_url('/pob-login/')),
@@ -200,6 +202,8 @@ POB_Support::boot();
 add_action('init',function() { if (POB_Workspace::allowed()) POB_Support::install(); });
 
 require_once __DIR__.'/video-portfolio.php';
+require_once __DIR__.'/portfolio-links.php';
+require_once __DIR__.'/onboarding.php';
 
 require_once __DIR__.'/proposal-submit.php';
 
