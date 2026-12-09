@@ -56,8 +56,8 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
 
  return <section id="portfolio-links" className="panel portfolio-editor">
   <h2>Portfolio, Past Jobs &amp; Work Review Links</h2>
-  <p>Submit up to 12 links to your completed jobs, live projects, or social media pages. Our Quality Assurance team reviews all submitted work before vetted non-social portfolio items can appear publicly, and may contact you regarding your submission.</p>
-  <p className="fine"><strong>Important policy:</strong> Every freelancer on POBlancer, especially POB Internally Trained Freelancers and POB Experienced Freelancers, is required to submit past jobs or social pages for internal verification. Social media links stay internal and are never displayed publicly. Do not include personal contact details (emails, phone numbers, WhatsApp links, or direct contact links) inside your CV or portfolio links, as violations may lead to temporary account suspension.</p>
+  <p>Submit up to 12 links to your completed jobs, live projects, or social media pages. YouTube, Instagram, and Facebook video links automatically populate your Video Portfolio Gallery carousel, while uploaded CVs and non-social links remain hidden until approved by our Quality Assurance team (who may contact you regarding your submission).</p>
+  <p className="fine"><strong>Important policy:</strong> Every freelancer on POBlancer, especially POB Internally Trained Freelancers and POB Experienced Freelancers, is required to submit past jobs or social pages for internal verification. Non-video social profile pages stay internal and are never displayed publicly. Do not include personal contact details (emails, phone numbers, WhatsApp links, or direct contact links) inside your CV or portfolio links, as violations may lead to temporary account suspension.</p>
   {revision&&<p className="fine">QA status: <strong>{vetted?'Approved for public display (non-social links only)':'Pending internal QA review'}</strong></p>}
 
   {error&&<p className="alert" role="alert">{error} <button className="text-button" type="button" onClick={()=>void load()}>Reload links</button></p>}

@@ -492,7 +492,7 @@ final class POB_Onboarding {
                     }
                 }
 
-                // Store portfolio/work review links internally for QA (never auto-published before vetting)
+                // Store portfolio/work review links internally for QA and mirror video links to Video Portfolio Gallery
                 if (class_exists('POB_Portfolio_Links')) {
                     $existing_links = POB_Portfolio_Links::rows($profile_id);
                     $extra_links = array_slice($existing_links, 3);
@@ -501,6 +501,7 @@ final class POB_Onboarding {
                         update_post_meta($profile_id, POB_Portfolio_Links::META, $merged_links);
                         delete_post_meta($profile_id, POB_Portfolio_Links::VETTED_META);
                     }
+                    POB_Portfolio_Links::sync_video_links($profile_id, $merged_links, $owner);
                 }
 
                 if ($switch_request !== '') {

@@ -10,7 +10,7 @@ final class POB_Frontend_Sync {
   add_action('transition_comment_status',function($new,$old,$c){self::post($c->comment_post_ID);},100,3);
   add_action('shutdown',[__CLASS__,'send'],100);
  }
- public static function meta($meta,$id,$key,$value){if($key==='_pob_video_portfolio'){self::$tags['public-video-portfolio-'.absint($id)]=true;return;}if(preg_match('/view|visit|last_seen/i',$key))return;if(preg_match('/^_(service|project|job|freelancer|employer)_|^_elementor_data$|^_thumbnail_id$|^_average_rating$/',$key))self::post($id);}
+ public static function meta($meta,$id,$key,$value){if($key==='_pob_video_portfolio'){self::$tags['public-video-portfolio-'.absint($id)]=true;return;}if($key==='_pob_portfolio_links'||$key==='_pob_portfolio_vetted'){self::$tags['public-portfolio-links-'.absint($id)]=true;if($key==='_pob_portfolio_vetted')self::$tags['public-freelancer-profiles']=true;return;}if(preg_match('/view|visit|last_seen/i',$key))return;if(preg_match('/^_(service|project|job|freelancer|employer)_|^_elementor_data$|^_thumbnail_id$|^_average_rating$/',$key))self::post($id);}
  public static function post($id){$p=get_post($id);if(!$p||!in_array($p->post_type,['page','service','project','job_listing','employer','freelancer'],true)||wp_is_post_revision($id))return;
   $tags=['public-home','public-about','public-services','public-projects','public-jobs','public-details','public-freelancers','public-freelancer-profiles','public-employers','public-employer-profiles'];if($p->post_type==='page')foreach(['become-seller','contact','terms','privacy-policy','refund_returns-2','faq'] as $slug)$tags[]='public-info-'.$slug;foreach($tags as $tag)self::$tags[$tag]=true;
  }

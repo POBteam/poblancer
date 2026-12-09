@@ -23,11 +23,18 @@ final class POB_Video_Portfolio {
             $attachment=absint($row['attachment_id']??0);$video_id='';$provider='';$url='';
             if($attachment){if(get_post_type($attachment)!=='attachment'||(int)get_post_field('post_author',$attachment)!==(int)$owner||!in_array(get_post_mime_type($attachment),['video/mp4','video/webm'],true))return new WP_Error('pob_media','Choose an MP4 or WebM uploaded by this account.',['status'=>403]);$provider='upload';$video_id=(string)$attachment;$url=wp_get_attachment_url($attachment);}
             else{$input=$row['url']??'';if(!is_string($input)||strlen($input)>500)return new WP_Error('pob_url','Enter a valid video link.',['status'=>422]);$parts=wp_parse_url($input);$host=strtolower($parts['host']??'');$path=$parts['path']??'';
-                if(($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['pass'])||isset($parts['port']))return new WP_Error('pob_url','Use a secure YouTube or Instagram video link.',['status'=>422]);
+                if(($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['pass'])||isset($parts['port']))return new WP_Error('pob_url','Use a secure YouTube, Instagram, or Facebook video link.',['status'=>422]);
                 if(in_array($host,['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtube-nocookie.com'],true)){
                     $provider='youtube';if($host==='youtu.be')$video_id=trim($path,'/');elseif(preg_match('~^/(shorts|embed)/([A-Za-z0-9_-]{11})/?$~',$path,$m))$video_id=$m[2];else{parse_str($parts['query']??'',$q);$video_id=is_string($q['v']??null)?$q['v']:'';}if(!preg_match('/^[A-Za-z0-9_-]{11}$/',$video_id))return new WP_Error('pob_url','Enter a complete YouTube video link.',['status'=>422]);$url='https://www.youtube.com/watch?v='.$video_id;
                 }elseif(in_array($host,['instagram.com','www.instagram.com'],true)&&preg_match('~^/(p|reel|tv)/([A-Za-z0-9_-]{5,64})/?$~',$path,$m)){$provider='instagram';$video_id=$m[2];$url='https://www.instagram.com/'.$m[1].'/'.$video_id.'/';}
-                else return new WP_Error('pob_url','Use a YouTube video or public Instagram post/reel link.',['status'=>422]);
+                elseif(in_array($host,['facebook.com','www.facebook.com','m.facebook.com','web.facebook.com'],true)){
+                    $provider='facebook';
+                    if(preg_match('~^/reel/([A-Za-z0-9._-]{5,64})/?$~',$path,$m)){$video_id='reel_'.$m[1];$url='https://www.facebook.com/reel/'.$m[1].'/';}
+                    elseif(preg_match('~^/watch/?$~',$path)){parse_str($parts['query']??'',$q);$vid=is_string($q['v']??null)?$q['v']:'';if(!preg_match('/^[0-9]{5,30}$/',$vid))return new WP_Error('pob_url','Enter a complete Facebook video or reel link.',['status'=>422]);$video_id='watch_'.$vid;$url='https://www.facebook.com/watch/?v='.$vid;}
+                    elseif(preg_match('~^/[A-Za-z0-9._-]+/videos/(?:[^/]+/)?([0-9]{5,30})/?$~',$path,$m)){$video_id='watch_'.$m[1];$url='https://www.facebook.com/watch/?v='.$m[1];}
+                    else return new WP_Error('pob_url','Use a Facebook video, reel, or watch link.',['status'=>422]);
+                }
+                else return new WP_Error('pob_url','Use a YouTube, public Instagram, or public Facebook video link.',['status'=>422]);
             }
             $key=$provider.':'.$video_id;if(isset($seen[$key]))return new WP_Error('pob_duplicate','This video is already in the portfolio.',['status'=>422]);$seen[$key]=true;
             $out[]=['provider'=>$provider,'video_id'=>$video_id,'title'=>$title?:'Portfolio video '.(count($out)+1),'aspect'=>$aspect,'attachment_id'=>$attachment,'url'=>$url];

@@ -69,6 +69,26 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
 
   const profile = fs.readFileSync('src/components/public/FreelancerProfile.tsx', 'utf8');
   assert.match(profile, /PublicPortfolioLinks/);
+  assert.match(profile, /portfolio\.vetted\s*&&\s*d\.cv\s*!==\s*'#'/);
+  assert.match(profile, /PublicVideoPortfolio/);
+
+  const gallery = fs.readFileSync('src/components/public/VideoPortfolioGallery.tsx', 'utf8');
+  assert.match(gallery, /sandbox="allow-scripts allow-same-origin allow-presentation"/);
+  assert.match(gallery, /facebookEmbedSrc/);
+  assert.doesNotMatch(gallery, /view this video on Instagram/i);
+  assert.doesNotMatch(gallery, /allow-popups|allow-top-navigation/);
+
+  const linksPhp = fs.readFileSync('backend/poblancer-workspace/portfolio-links.php', 'utf8');
+  assert.match(linksPhp, /sync_video_links/);
+
+  const videoPhp = fs.readFileSync('backend/poblancer-workspace/video-portfolio.php', 'utf8');
+  assert.match(videoPhp, /facebook\.com/);
+  assert.doesNotMatch(videoPhp, /_pob_portfolio_vetted/);
+
+  const adminPhp = fs.readFileSync('backend/poblancer-workspace/portfolio-admin.php', 'utf8');
+  assert.match(adminPhp, /pob-qa-review/);
+  assert.match(adminPhp, /_freelancer_cv_attachment/);
+  assert.match(adminPhp, /pob_portfolio_vetted/);
 
   const tour = fs.readFileSync('src/components/DashboardTour.tsx', 'utf8');
   assert.match(tour, /suppressAutoLaunch/);

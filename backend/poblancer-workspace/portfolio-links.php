@@ -117,6 +117,46 @@ final class POB_Portfolio_Links {
         return $out;
     }
 
+    /**
+     * Automatically mirror YouTube, Instagram, and Facebook video URLs from submitted portfolio links
+     * into the Video Portfolio Gallery carousel so UGC creators and video editors show embedded work.
+     */
+    public static function sync_video_links($post_id, $links, $owner) {
+        if (!class_exists('POB_Video_Portfolio') || !is_array($links) || empty($links)) return;
+        $existing = get_post_meta($post_id, POB_Video_Portfolio::META, true);
+        $existing = is_array($existing) ? array_values($existing) : [];
+        $candidates = [];
+        foreach ($links as $item) {
+            if (empty($item['url'])) continue;
+            $url = (string) $item['url'];
+            $single = POB_Video_Portfolio::normalize([['title' => $item['title'] ?? '', 'url' => $url, 'aspect' => '16:9']], $owner);
+            if (!is_wp_error($single) && !empty($single[0])) {
+                $candidates[] = $single[0];
+            }
+        }
+        if (empty($candidates)) return;
+
+        $merged = $existing;
+        $seen = [];
+        foreach ($merged as $m) {
+            if (!empty($m['provider']) && !empty($m['video_id'])) {
+                $seen[$m['provider'] . ':' . $m['video_id']] = true;
+            }
+        }
+        $changed = false;
+        foreach ($candidates as $cand) {
+            $k = $cand['provider'] . ':' . $cand['video_id'];
+            if (!isset($seen[$k]) && count($merged) < 12) {
+                $seen[$k] = true;
+                $merged[] = $cand;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            update_post_meta($post_id, POB_Video_Portfolio::META, $merged);
+        }
+    }
+
     public static function read($r) {
         $id = absint($r['id']);
         $edit = $r['context'] === 'edit';
@@ -159,6 +199,7 @@ final class POB_Portfolio_Links {
                 // Re-require QA review whenever links are modified by the freelancer
                 delete_post_meta($id, self::VETTED_META);
             }
+            self::sync_video_links($id, $rows, WP_Freeio_User::get_user_id());
             $saved = self::rows($id);
             $response = new WP_REST_Response([
                 'ok'       => true,
