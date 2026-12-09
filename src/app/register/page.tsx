@@ -20,7 +20,10 @@ async function fetchInitialRegistration(role:RegRole):Promise<RegSchema|null>{
   const wpOrigin=resolveWordPressOrigin();
   const r=await fetch(new URL('/wp-json/poblancer/v1/registration-schema?role='+role,wpOrigin),{
    next:{revalidate:300,tags:['public-registration-form']},
-   headers:{Accept:'application/json'},
+   headers:{
+    Accept:'application/json',
+    'User-Agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+   },
    signal:AbortSignal.timeout(10000),
   });
   if(!r.ok)return cached?.value??null;
