@@ -90,6 +90,13 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
   assert.match(adminPhp, /_freelancer_cv_attachment/);
   assert.match(adminPhp, /pob_portfolio_vetted/);
 
+  const noCc = fs.readFileSync('src/components/NoCaptionYouTubeEmbed.tsx', 'utf8');
+  assert.match(noCc, /enablejsapi/);
+  assert.match(noCc, /unloadModule/);
+  assert.match(noCc, /'captions'/);
+  assert.match(fs.readFileSync('src/components/FreelancerWelcomeVideo.tsx', 'utf8'), /NoCaptionYouTubeEmbed/);
+  assert.match(fs.readFileSync('src/components/Registration.tsx', 'utf8'), /NoCaptionYouTubeEmbed/);
+
   const tour = fs.readFileSync('src/components/DashboardTour.tsx', 'utf8');
   assert.match(tour, /suppressAutoLaunch/);
 
