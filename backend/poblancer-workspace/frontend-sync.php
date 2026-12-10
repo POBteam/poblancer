@@ -4,6 +4,8 @@ final class POB_Frontend_Sync {
  private static $tags=[];
  public static function boot(){
   add_action('save_post',[__CLASS__,'post'],100,1);
+  add_action('transition_post_status',function($new,$old,$p){if($new!==$old&&$p&&!empty($p->ID))self::post($p->ID);},100,3);
+  foreach(['wp_trash_post','untrashed_post','before_delete_post'] as $hook)add_action($hook,[__CLASS__,'post'],100,1);
   foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)add_action($hook,[__CLASS__,'meta'],100,4);
   add_action('set_object_terms',function($id){self::post($id);},100,1);
   add_action('comment_post',function($id){$c=get_comment($id);if($c)self::post($c->comment_post_ID);},100,1);

@@ -16,7 +16,7 @@ import './home-fidelity.css';
 // Public, shared cache only. No session cookies or privileged credentials.
 export const revalidate=300;
 export const metadata:Metadata={title:'POBLancer - POB Digital Experts',description:'Connect with skilled POBLancers to deliver excellence.',robots:{index:false,follow:false}};
-import {resolveWordPressOrigin} from '../lib/public-routes.mjs';
+import {resolveWordPressOrigin,wpPublicHeaders} from '../lib/public-routes.mjs';
 const origin=resolveWordPressOrigin();
 const native=(path:string)=>['/services/','/freelancers/'].includes(path)?path:new URL(path,origin).href;
 
@@ -27,7 +27,7 @@ async function loadHome(){
  try{
   const response=await fetch(native('/wp-json/wp/v2/pages/9935?_fields=id,content,modified'),{
    next:{revalidate:300,tags:['public-home']},
-   headers:{Accept:'application/json'},
+   headers:wpPublicHeaders('application/json',origin),
    signal:AbortSignal.timeout(10000)
   });
   if(!response.ok)throw new Error('WordPress homepage source returned non-OK status');

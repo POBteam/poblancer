@@ -13,7 +13,22 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: [
+        "/*",
+        "!/_next/static/*",
+        "!/*/_next/static/*",
+        "!/about-assets/*",
+        "!/brand/*",
+        "!/brand.png",
+        "!/downloads/*",
+        "!/fonts/*",
+        "!/images/*",
+        "!/job-assets/*",
+        "!/legacy/*",
+        "!/pob-favicon.png",
+        "!/project-assets/*",
+        "!/service-assets/*",
+      ],
     },
     env: {
       ...cache.env,

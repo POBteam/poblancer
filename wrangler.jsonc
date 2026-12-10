@@ -11,7 +11,22 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/downloads/*"]
+    "run_worker_first": [
+      "/*",
+      "!/_next/static/*",
+      "!/*/_next/static/*",
+      "!/about-assets/*",
+      "!/brand/*",
+      "!/brand.png",
+      "!/downloads/*",
+      "!/fonts/*",
+      "!/images/*",
+      "!/job-assets/*",
+      "!/legacy/*",
+      "!/project-assets/*",
+      "!/service-assets/*",
+      "!/pob-favicon.png"
+    ]
   },
   "vars": {
     "WORDPRESS_ORIGIN": "https://poblancer.pob.com.ng",

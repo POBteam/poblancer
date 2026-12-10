@@ -23,6 +23,21 @@ export function resolveWordPressOrigin(envVal){
    ? 'http://poblancer.local'
    : 'https://poblancer.pob.com.ng';
 }
+export const WP_BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+export function wpPublicHeaders(accept = 'text/html', origin = defaultWpOrigin, extra = {}) {
+  let referer = 'https://poblancer.pob.com.ng/';
+  try {
+    referer = new URL('/', origin).href;
+  } catch {}
+  return {
+    Accept: accept,
+    'Accept-Language': 'en-US,en;q=0.9',
+    'User-Agent': WP_BROWSER_USER_AGENT,
+    Referer: referer,
+    ...extra,
+  };
+}
 export function publicReactLink(value,origin=defaultWpOrigin,context=''){
  try{const u=new URL(value,origin);if(!['poblancer.local','localhost','poblancer.pob.com.ng',new URL(origin).hostname,'pob.com.ng','www.pob.com.ng','princesageonlinebranding.com','www.princesageonlinebranding.com'].includes(u.hostname))return value;
  const downloads={'/wp-content/uploads/2026/05/Partnership-Agreement-POB-Freelancers.pdf':'/downloads/Partnership-Agreement-POB-Freelancers.pdf','/wp-content/uploads/2026/05/Partnership-Agreement-POB-External-Freelancer.pdf':'/downloads/Partnership-Agreement-POB-External-Freelancer.pdf'};if(downloads[u.pathname])return downloads[u.pathname];
