@@ -1,7 +1,7 @@
 const project={'business':54,'design-creative':64,'development-it':70,'digital-marketing':75,lifestyle:106,'music-audio':114,'programming-tech':121,trending:140,'video-animation':144,'writing-translation':148};
 const job={developers:69,business:57,'digital-marketing':72,'graphics-design':91,lifestyle:107,'music-audio':113,'writing-translation':147};
 const service={business:167,'design-creative':65,'development-it':71,'digital-marketing':76,lifestyle:104,'music-audio':111,'video-animation':143};
-const pages=new Set(['/','/about-v2/','/services/','/projects/','/jobs/','/employers/','/freelancers/','/become-seller/','/contact/','/faq/','/terms/','/privacy-policy/','/refund_returns-2/','/login/','/register/']);
+const pages=new Set(['/','/about-v2/','/services/','/projects/','/jobs/','/employers/','/freelancers/','/become-seller/','/contact/','/faq/','/terms/','/work-ethics/','/privacy-policy/','/refund_returns-2/','/login/','/register/']);
 export const defaultWpOrigin = (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development')
   ? 'http://poblancer.local'
   : 'https://poblancer.pob.com.ng';

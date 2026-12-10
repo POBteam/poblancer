@@ -62,6 +62,27 @@ const FREELANCER_STEPS: TourStep[] = [
     tip: 'Always keep project discussions within POBlancer to protect your payment assurance.'
   },
   {
+    title: 'Custom Project Proposals & Milestones',
+    tag: 'Custom Agreements',
+    description: 'Open Custom Projects to draft tailored project proposals with custom scope, deliverables, upfront deposit percentages, milestone dates, deliverable submissions, and subsequent payment requests.',
+    selector: 'nav a[href="#agreements"], a[href="#agreements"]',
+    tip: 'Invite collaborating freelancers with agreed percentage or fixed NGN splits directly inside accepted agreements.'
+  },
+  {
+    title: 'Free Tier Upgrade for Collaboration',
+    tag: 'Tier Upgrade',
+    description: 'Rising Star and Independent Freelancers can apply for a free upgrade to POB Internally Trained or POB Experienced Freelancer after reading the Work Ethics Rules and uploading a signed agreement letter.',
+    selector: 'nav a[href="#upgrade"], a[href="#upgrade"]',
+    tip: 'Collaboration permissions unlock automatically once an administrator approves your application.'
+  },
+  {
+    title: 'Disputes, Reports & Resolution',
+    tag: 'Protection & Disputes',
+    description: 'Raise project/milestone disputes, attach evidence, track status updates, or submit misconduct reports separately. Active disputes pause payout release until resolved.',
+    selector: 'nav a[href="#disputes"], nav a[href="#reports"]',
+    tip: 'Admin replies to both Project Support and Disputes appear directly in your dashboard.'
+  },
+  {
     title: 'Payments and Earnings',
     tag: 'Earnings & Payouts',
     description: 'Inspect available balance, cleared revenue, and pending transactions. Request secure withdrawals in Nigerian Naira (NGN) directly to your verified bank account.',
@@ -147,6 +168,20 @@ const EMPLOYER_STEPS: TourStep[] = [
     description: 'Review incoming proposals, active order status, and submitted milestones. Inspect and approve work before completing orders.',
     selector: '.overview-grid .panel:first-child, nav a[href="#listings"]',
     tip: 'You can request revisions or approve completed work directly inside the order screen.'
+  },
+  {
+    title: 'Custom Agreements & Milestone Payments',
+    tag: 'Milestones & Escrow Ledger',
+    description: 'Review incoming custom project proposals, request revisions or accept formal agreements, pay upfront deposits or scheduled milestones via WooCommerce gateways, approve deliverables, and inspect your project team.',
+    selector: 'nav a[href="#agreements"], a[href="#agreements"]',
+    tip: 'Every payment, held balance, commission, and release is tracked per milestone.'
+  },
+  {
+    title: 'Disputes & User Reporting',
+    tag: 'Dispute Resolution',
+    description: 'Open project/payment disputes with evidence or file separate misconduct reports anytime. Active payment disputes lock disputed funds while under review.',
+    selector: 'nav a[href="#disputes"], nav a[href="#reports"]',
+    tip: 'Review responses, admin decisions, and evidence timelines in your Disputes & Reports hub.'
   },
   {
     title: 'Statements, Billing & Receipts',

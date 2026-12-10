@@ -69,7 +69,14 @@ final class POB_Account_Tools {
         if(empty($p['confirmed']))return new WP_Error('pob_confirm','Confirm the withdrawal request.',['status'=>422]);
         $amount=$p['amount']??'';$method=sanitize_key($p['payout_method']??'');$key=$p['request_key']??'';
         if(!is_numeric($amount)||(float)$amount<=0||!is_finite((float)$amount)||!is_string($key)||!preg_match('/^[a-zA-Z0-9-]{16,80}$/',$key)||!in_array($method,wp_freeio_get_option('withdraw_payout_methods',['paypal','bacs','payoneer']),true))return new WP_Error('pob_fields','Enter a valid withdrawal amount and payout method.',['status'=>422]);
-        $amount=wc_format_decimal($amount,wc_get_price_decimals());$uid=WP_Freeio_User::get_user_id();$signature=hash('sha256',$amount.':'.$method);$token='pob_withdraw_'.hash('sha256',$uid.':'.$key);
+        $amount=wc_format_decimal($amount,wc_get_price_decimals());$uid=WP_Freeio_User::get_user_id();
+        if(class_exists('POB_Custom_Projects')&&class_exists('WP_Freeio_Post_Type_Withdraw')){
+            $bal=WP_Freeio_Post_Type_Withdraw::get_freelancer_balance($uid);
+            $cur_cents=(int)round(((float)($bal['current_balance']??0))*100);
+            $frz_cents=POB_Custom_Projects::frozen_user_cents($uid);
+            if($frz_cents>0&&((int)round(((float)$amount)*100))>max(0,$cur_cents-$frz_cents))return new WP_Error('pob_dispute_hold','Part of your balance is temporarily held while an active project dispute is under review.',['status'=>409]);
+        }
+        $signature=hash('sha256',$amount.':'.$method);$token='pob_withdraw_'.hash('sha256',$uid.':'.$key);
         global $wpdb;$lock='pob_withdraw_'.$uid;if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)',$lock))!==1)return new WP_Error('pob_busy','Another withdrawal is processing. Please retry.',['status'=>409]);
         $existing=get_transient($token);
         if($existing){$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));if(($existing['signature']??'')!==$signature)return new WP_Error('pob_request','This request key was already used for a different amount. Reload before starting another withdrawal.',['status'=>409]);return ['ok'=>true,'message'=>'Your withdrawal request has already been submitted.'];}

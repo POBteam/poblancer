@@ -11,7 +11,7 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"]
+    "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/downloads/*"]
   },
   "vars": {
     "WORDPRESS_ORIGIN": "https://poblancer.pob.com.ng",

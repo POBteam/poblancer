@@ -95,12 +95,14 @@ final class POB_Workspace {
     }
     public static function menu($role) {
         $definitions = $role === 'employer' ? [
+            'Custom Projects'=>'agreements','Disputes'=>'disputes','Report Issue'=>'reports',
             'Submit Job'=>'submission-job','Submit Project'=>'submission-project','My Jobs'=>'my-jobs',
             'My Projects'=>'my-projects','Messages'=>'messages','Meetings'=>'employer-meetings',
             'Jobs Applicants'=>'jobs-applicants','Bought Services'=>'my-bought-services',
             'Favorite'=>'favorite','Verify'=>'verify','Profile'=>'profile',
             'Delete Profile'=>'delete-profile','Change Password'=>'change-password',
         ] : [
+            'Custom Projects'=>'agreements','Disputes'=>'disputes','Report Issue'=>'reports',
             'Submit Service'=>'submission-service','Service Addon'=>'submission-service-addon',
             'My Services'=>'my-services','Messages'=>'messages','Meetings'=>'freelancer-meetings',
             'Proposals'=>'my-proposals','Jobs Applied'=>'my-applied','Jobs Alerts'=>'jobs-alerts',
@@ -108,8 +110,11 @@ final class POB_Workspace {
             'Verify'=>'verify','Profile'=>'profile','Delete Profile'=>'delete-profile','Change Password'=>'change-password',
         ];
         $items = [];
-        $routes=['my-jobs'=>'jobs','jobs-applicants'=>'applicants','my-bought-services'=>'bought-services','freelancer-meetings'=>'meetings','employer-meetings'=>'meetings','my-services'=>'listings','my-projects'=>'listings','submission-service-addon'=>'addons','submission-service'=>'service-editor','messages'=>'messages','profile'=>'profile','submission-job'=>'job-editor','submission-project'=>'project-editor','favorite'=>'favorites','statements'=>'statements','payouts'=>'payouts','verify'=>'verify','change-password'=>'change-password','delete-profile'=>'delete-profile','my-proposals'=>'proposals','my-applied'=>'applied','jobs-alerts'=>'alerts'];
+        $routes=['agreements'=>'agreements','disputes'=>'disputes','reports'=>'reports','upgrade'=>'upgrade','my-jobs'=>'jobs','jobs-applicants'=>'applicants','my-bought-services'=>'bought-services','freelancer-meetings'=>'meetings','employer-meetings'=>'meetings','my-services'=>'listings','my-projects'=>'listings','submission-service-addon'=>'addons','submission-service'=>'service-editor','messages'=>'messages','profile'=>'profile','submission-job'=>'job-editor','submission-project'=>'project-editor','favorite'=>'favorites','statements'=>'statements','payouts'=>'payouts','verify'=>'verify','change-password'=>'change-password','delete-profile'=>'delete-profile','my-proposals'=>'proposals','my-applied'=>'applied','jobs-alerts'=>'alerts'];
         foreach ($definitions as $label => $path) { $route=$routes[$path]??null; $items[] = ['label'=>$label,'route'=>$route,'url'=>$route ? home_url('/pob-workspace/#'.$route) : home_url('/'.$path.'/'), 'native'=>!$route]; }
+        if ($role === 'freelancer' && class_exists('POB_Custom_Projects') && !POB_Custom_Projects::is_pob_eligible_tier(WP_Freeio_User::get_user_id())) {
+            array_splice($items, 3, 0, [['label'=>'Upgrade Tier (Free)','route'=>'upgrade','url'=>home_url('/pob-workspace/#upgrade'),'native'=>false]]);
+        }
         return $items;
     }
     public static function snapshot($view = '') {
@@ -176,10 +181,14 @@ final class POB_Workspace {
             : null;
         if (is_wp_error($onboarding_data)) $onboarding_data = null;
         $avatar = ($profile && has_post_thumbnail($profile)) ? get_the_post_thumbnail_url($profile, 'thumbnail') : '';
+        $upgrade_eligible = $role === 'freelancer' && class_exists('POB_Custom_Projects') && !POB_Custom_Projects::is_pob_eligible_tier($owner);
+        $hub_notifications = get_user_meta($owner, '_pob_hub_notifications', true);
         return array_merge($data,[
             'support'=>$support instanceof WP_REST_Response ? $support->get_data() : null,
             'onboarding'=>$onboarding,
             'onboarding_data'=>$onboarding_data,
+            'upgrade_eligible'=>$upgrade_eligible,
+            'hub_notifications'=>is_array($hub_notifications) ? array_slice($hub_notifications, 0, 10) : [],
             'user'=>['name'=>$user->display_name,'role'=>$role,'admin'=>$admin,'profile_url'=>$profile ? get_permalink($profile) : null,
                 'avatar'=>$avatar ?: get_avatar_url($user->ID,['size'=>80])],
             'menu'=>self::menu($role), 'currency'=>function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : null,
@@ -268,3 +277,7 @@ require_once __DIR__.'/job-application.php';
 require_once __DIR__.'/portfolio-admin.php';
 
 require_once __DIR__.'/availability.php';
+
+require_once __DIR__.'/projects-core.php';
+require_once __DIR__.'/projects-api.php';
+require_once __DIR__.'/projects-admin.php';

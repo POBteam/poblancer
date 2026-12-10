@@ -17,6 +17,15 @@ export async function api(path:string,nonce:string,signal?:AbortSignal) {
  if(status<200||status>=300)throw new Error(data.message||'Unable to load your account.');return data;
 }
 export function sessionNonce(session:Session):string{return sessionReader.credential(session)||'';}
+export async function upload(file:File,nonceOrSession:string|Session){
+ const nonce=typeof nonceOrSession==='string'?nonceOrSession:sessionNonce(nonceOrSession);
+ const body=new FormData();
+ body.append('file',file,file.name);
+ const r=await fetch('/api/wp/wp/v2/media',{method:'POST',credentials:'same-origin',headers:{'X-WP-Nonce':nonce},body});
+ const out=await r.json();
+ if(!r.ok||!out?.id)throw new Error(out?.message||'Unable to upload file.');
+ return out;
+}
 export function configuration(session:Session):Record<string,string> {
  const base=location.origin+'/api/wp/poblancer/v1/';
  return {nonce:session.nonce||'',home:session.home,login:'/login',register:'/register',assetBase:'/legacy/',mediaApi:location.origin+'/api/wp/wp/v2/media',...Object.fromEntries(Object.entries({api:'workspace',supportApi:'support',listingsApi:'listings',viewsApi:'page-views',addonsApi:'addons',editorApi:'service-editor',termsApi:'editor-terms',messagesApi:'messages',profileApi:'profile',toolsApi:'account-tool',collectionApi:'collection',employerEditorApi:'employer-editor',managementApi:'management',contractApi:'contract'}).map(([k,v])=>[k,base+v]))};

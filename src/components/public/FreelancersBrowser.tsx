@@ -1,6 +1,7 @@
 'use client';
 import {detailLink} from '../../lib/public-detail.mjs';
 import {useEffect,useRef,useState} from 'react';
+import PublicAction from './PublicAction';
 import {youtubeEmbedUrl} from '../../lib/public-video.mjs';
 import homeIcons from '../../lib/home-icons.json';
 import type {extractFreelancers} from '../../lib/public-freelancers.mjs';
@@ -23,7 +24,7 @@ export default function FreelancersBrowser({initial}:{initial:Data}){
   <section className="services-results" aria-label="Freelancer listings" aria-busy={busy}>
    <div className="services-toolbar"><p role="status">{busy?'Loading freelancers…':data.count}</p><div><button className="services-filter-button" onClick={()=>filter.current?.showModal()}>☷ <span>Filter</span></button><label><span className="home-visually-hidden">Sort freelancers</span><select value={params.get('filter-orderby')||'menu_order'} onChange={e=>change('filter-orderby',e.target.value)}>{data.sort.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label></div></div>
    {error&&<p className="services-error" role="alert">{error}</p>}
-   <div className="freelancers-grid">{data.cards.map(c=><article className="freelancer-card" key={c.id}>{c.featured&&<span className="freelancer-featured">Featured</span>}<a className="freelancer-save" href={c.href} aria-label={'View '+c.title+' to save it'}>♡</a><a href={c.href}><img className="freelancer-avatar" src={c.image} width="90" height="90" alt="" loading="lazy"/></a><h2><a href={c.href}>{c.title}</a></h2><p className="freelancer-job">{c.job}</p><p className="freelancer-rating"><span aria-hidden="true">★ </span>{c.rating}</p><div className="freelancer-card-meta"><span>{c.location}</span><span>{c.projects}</span></div><a className="freelancer-profile-link" href={c.href}>View Profile ↗</a></article>)}</div>
+   <div className="freelancers-grid">{data.cards.map(c=><article className="freelancer-card" key={c.id}>{c.featured&&<span className="freelancer-featured">Featured</span>}<a className="freelancer-save" href={c.href} aria-label={'View '+c.title+' to save it'}>♡</a><a href={c.href}><img className="freelancer-avatar" src={c.image} width="90" height="90" alt="" loading="lazy"/></a><h2><a href={c.href}>{c.title}</a></h2><p className="freelancer-job">{c.job}</p><p className="freelancer-rating"><span aria-hidden="true">★ </span>{c.rating}</p><div className="freelancer-card-meta"><span>{c.location}</span><span>{c.projects}</span></div><div style={{display:'flex',gap:'8px',justifyContent:'center',flexWrap:'wrap'}}><a className="freelancer-profile-link" href={c.href}>View Profile ↗</a><PublicAction id={c.id} action="message" className="freelancer-profile-link">Contact</PublicAction></div></article>)}</div>
    {!data.cards.length&&<p>No freelancers match these filters.</p>}
    {data.pages>1&&<nav className="services-pagination" aria-label="Results pages">{Array.from({length:data.pages},(_,i)=>i+1).map(page=><button key={page} aria-current={page===data.page?'page':undefined} disabled={busy} onClick={()=>change('paged',String(page))}>{page}</button>)}{data.page<data.pages&&<button disabled={busy} aria-label="Next results page" onClick={()=>change('paged',String(data.page+1))}>›</button>}</nav>}
   </section>
