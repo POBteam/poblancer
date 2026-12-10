@@ -59,6 +59,12 @@ export default function NoCaptionYouTubeEmbed({
   }, [playerId]);
 
   useEffect(() => {
+    if (!origin) return;
+    const t = setTimeout(syncDisable, 600);
+    return () => clearTimeout(t);
+  }, [origin, syncDisable]);
+
+  useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (!YOUTUBE_ORIGINS.has(event.origin)) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
@@ -109,15 +115,19 @@ export default function NoCaptionYouTubeEmbed({
 
   return (
     <div className="pob-signup-yt-wrap">
-      <iframe
-        ref={iframeRef}
-        title={title}
-        src={`https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`}
-        loading={loading}
-        allow={autoplay ? 'autoplay; encrypted-media; picture-in-picture' : 'encrypted-media; picture-in-picture'}
-        referrerPolicy="strict-origin-when-cross-origin"
-        onLoad={syncDisable}
-      />
+      {origin ? (
+        <iframe
+          ref={iframeRef}
+          title={title}
+          src={`https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`}
+          loading={loading}
+          allow={autoplay ? 'autoplay; encrypted-media; picture-in-picture' : 'encrypted-media; picture-in-picture'}
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={syncDisable}
+        />
+      ) : (
+        <div style={{width: '100%', aspectRatio: '16 / 9', background: '#07062b'}} aria-hidden="true" />
+      )}
       {showPauseCover && (
         <button
           type="button"
