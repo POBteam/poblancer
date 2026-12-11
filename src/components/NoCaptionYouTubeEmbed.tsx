@@ -150,8 +150,6 @@ export default function NoCaptionYouTubeEmbed({
     iv_load_policy: '3',
     fs: '0',
     disablekb: '1',
-    loop: '1',
-    playlist: videoId,
     cc_load_policy: '0',
     enablejsapi: '1',
   });
