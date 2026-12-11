@@ -10,11 +10,11 @@ export default function ServicesBrowser({initial}:{initial:Data}){
  const [data,setData]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
  const filter=useRef<HTMLDialogElement>(null),video=useRef<HTMLDialogElement>(null),pending=useRef<AbortController|null>(null);
  const [play,setPlay]=useState(false);
- async function load(params:URLSearchParams){pending.current?.abort();const abort=new AbortController();pending.current=abort;setBusy(true);setError('');
-  try{const r=await fetch('/api/public/services?'+params,{signal:abort.signal});const next=await r.json();if(!r.ok)throw new Error(next.message||'Unable to load services.');if(abort.signal.aborted)return;setData(next);setQuery(params.toString());history.replaceState(null,'','/services'+(params.size?'?'+params:''));}
+ async function load(params:URLSearchParams, navigate=true){pending.current?.abort();const abort=new AbortController();pending.current=abort;setBusy(true);setError('');
+  try{const r=await fetch('/api/public/services?'+params,{signal:abort.signal});const next=await r.json();if(!r.ok)throw new Error(next.message||'Unable to load services.');if(abort.signal.aborted)return;setData(next);setQuery(params.toString());if(navigate)history.pushState(null,'','/services/'+(params.size?'?'+params:''));}
   catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Unable to load services.');}finally{if(!abort.signal.aborted)setBusy(false);}
  }
- useEffect(()=>{const params=new URLSearchParams(location.search);if(params.size)void load(params);const pop=()=>void load(new URLSearchParams(location.search));addEventListener('popstate',pop);return()=>{pending.current?.abort();removeEventListener('popstate',pop);};},[]);
+ useEffect(()=>{const params=new URLSearchParams(location.search);if(params.size)void load(params,false);const pop=()=>void load(new URLSearchParams(location.search),false);addEventListener('popstate',pop);return()=>{pending.current?.abort();removeEventListener('popstate',pop);};},[]);
  function change(key:string,value:string){const params=new URLSearchParams(query);params.set(key,value);if(key!=='paged')params.delete('paged');void load(params);}
  const params=new URLSearchParams(query);
  const videoUrl=youtubeEmbedUrl(data.hero.video);
