@@ -14,6 +14,7 @@ export async function readServices(params:URLSearchParams){
  const html=await fetchWpArchiveHtml({
   origin,
   basePath:'/services/',
+  compactServiceArchive:true,
   query,
   page,
   fetchInit,

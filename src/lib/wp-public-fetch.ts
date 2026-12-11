@@ -2,6 +2,7 @@ import 'server-only';
 import { fetchWpArchiveHtml as fetchWpArchiveHtmlImpl } from './wp-archive-fetch.mjs';
 
 export interface WpArchiveFetchOptions {
+  compactServiceArchive?: boolean;
   origin: string;
   basePath: string;
   query: URLSearchParams;

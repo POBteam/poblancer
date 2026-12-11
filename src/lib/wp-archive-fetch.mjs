@@ -27,11 +27,29 @@ export async function fetchWpArchiveHtml(opts) {
     response = await fetchFn(buildUrl(1), reqInit);
   }
   const declared = Number(response.headers.get('content-length'));
-  if (declared > 2000000) {
+  const compact = opts.compactServiceArchive === true;
+  const limit = compact ? 8000000 : 2000000;
+  if (declared > limit) {
     throw new Error(opts.sizeErrorMessage || opts.errorMessage || 'Response too large.');
   }
   if (!response.ok) {
     throw new Error(opts.errorMessage || 'Unable to load results at this time.');
   }
-  return await response.text();
+  if (!compact || !response.body) return await response.text();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let html = '';
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    bytes += value.length;
+    if (bytes > limit) {
+      await reader.cancel();
+      throw new Error(opts.sizeErrorMessage);
+    }
+    html += decoder.decode(value, {stream: true});
+  }
+  html += decoder.decode();
+  return html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
 }
