@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH')||exit;
+if (!class_exists('POB_Frontend_Sync', false)) {
 final class POB_Frontend_Sync {
  private static $tags=[];
  public static function boot(){
@@ -21,3 +22,4 @@ final class POB_Frontend_Sync {
  }
 }
 POB_Frontend_Sync::boot();
+}

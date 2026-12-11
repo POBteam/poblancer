@@ -27,6 +27,7 @@ function disableCaptions(iframe: HTMLIFrameElement | null, playerId: string) {
   try {
     win.postMessage(JSON.stringify({event: 'listening', id: playerId, channel: 'widget'}), '*');
     sendCommand(iframe, 'setOption', ['captions', 'track', {}]);
+    sendCommand(iframe, 'setOption', ['captions', 'reload', true]);
     sendCommand(iframe, 'unloadModule', ['captions']);
     sendCommand(iframe, 'unloadModule', ['cc']);
   } catch {
@@ -36,8 +37,8 @@ function disableCaptions(iframe: HTMLIFrameElement | null, playerId: string) {
 
 /**
  * Renders a privacy-enhanced YouTube embed using the official IFrame Player API
- * (`enablejsapi=1`) to keep closed captions turned off and cover YouTube's
- * paused/ended "More videos" shelf with an on-site resume overlay.
+ * (`enablejsapi=1`) to keep closed captions turned off and prevent hover/paused/ended
+ * YouTube "More videos" overlays with an on-site player shield and resume cover.
  */
 export default function NoCaptionYouTubeEmbed({
   videoId,
@@ -49,6 +50,7 @@ export default function NoCaptionYouTubeEmbed({
   const playerId = useId();
   const [origin, setOrigin] = useState('');
   const [playerState, setPlayerState] = useState<number | null>(null);
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -60,9 +62,20 @@ export default function NoCaptionYouTubeEmbed({
 
   useEffect(() => {
     if (!origin) return;
-    const t = setTimeout(syncDisable, 600);
-    return () => clearTimeout(t);
+    const t1 = setTimeout(syncDisable, 350);
+    const t2 = setTimeout(syncDisable, 900);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, [origin, syncDisable]);
+
+  useEffect(() => {
+    if (playerState !== 1 && playerState !== 3) return;
+    syncDisable();
+    const timers = [100, 350, 800, 1600].map((ms) => setTimeout(syncDisable, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [playerState, syncDisable]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -72,11 +85,24 @@ export default function NoCaptionYouTubeEmbed({
       try {
         const payload = JSON.parse(event.data);
         const evt = payload?.event;
-        if (evt === 'onReady' || evt === 'onApiChange' || evt === 'onStateChange' || evt === 'initialDelivery') {
+        const hasCaptionTrack = Boolean(payload?.info?.captions?.track?.languageCode);
+        if (
+          evt === 'onReady' ||
+          evt === 'onApiChange' ||
+          evt === 'onStateChange' ||
+          evt === 'initialDelivery' ||
+          evt === 'apiInfoDelivery' ||
+          hasCaptionTrack
+        ) {
           syncDisable();
         }
-        if (typeof payload?.info?.playerState === 'number') {
+        if (evt === 'onStateChange' && typeof payload?.info === 'number') {
+          setPlayerState(payload.info);
+        } else if (typeof payload?.info?.playerState === 'number') {
           setPlayerState(payload.info.playerState);
+        }
+        if (typeof payload?.info?.muted === 'boolean') {
+          setMuted(payload.info.muted);
         }
       } catch {
         // Ignore non-JSON player messages.
@@ -87,13 +113,34 @@ export default function NoCaptionYouTubeEmbed({
     return () => window.removeEventListener('message', onMessage);
   }, [syncDisable]);
 
-  const handleResume = () => {
+  const handlePlay = () => {
     if (playerState === 0) {
       sendCommand(iframeRef.current, 'seekTo', [0, true]);
     }
     sendCommand(iframeRef.current, 'playVideo');
     syncDisable();
     setPlayerState(3);
+  };
+
+  const handlePause = () => {
+    sendCommand(iframeRef.current, 'pauseVideo');
+    setPlayerState(2);
+  };
+
+  const handleToggleMute = () => {
+    if (muted) {
+      sendCommand(iframeRef.current, 'unMute');
+      setMuted(false);
+    } else {
+      sendCommand(iframeRef.current, 'mute');
+      setMuted(true);
+    }
+  };
+
+  const handleRestart = () => {
+    sendCommand(iframeRef.current, 'seekTo', [0, true]);
+    sendCommand(iframeRef.current, 'playVideo');
+    syncDisable();
   };
 
   const params = new URLSearchParams({
@@ -111,10 +158,12 @@ export default function NoCaptionYouTubeEmbed({
   if (autoplay) params.set('autoplay', '1');
   if (origin) params.set('origin', origin);
 
-  const showPauseCover = playerState === 2 || playerState === 0;
+  const isPausedOrEnded = playerState === 2 || playerState === 0;
+  const isPlaying = playerState === 1 || playerState === 3;
+  const showPauseCover = isPausedOrEnded;
 
   return (
-    <div className="pob-signup-yt-wrap">
+    <div className={isPlaying ? 'pob-signup-yt-wrap is-playing' : 'pob-signup-yt-wrap'}>
       {origin ? (
         <iframe
           ref={iframeRef}
@@ -123,16 +172,38 @@ export default function NoCaptionYouTubeEmbed({
           loading={loading}
           allow={autoplay ? 'autoplay; encrypted-media; picture-in-picture' : 'encrypted-media; picture-in-picture'}
           referrerPolicy="strict-origin-when-cross-origin"
+          tabIndex={-1}
           onLoad={syncDisable}
         />
       ) : (
         <div style={{width: '100%', aspectRatio: '16 / 9', background: '#07062b'}} aria-hidden="true" />
       )}
+      {isPlaying && (
+        <div className="pob-signup-yt-shield">
+          <button
+            type="button"
+            className="pob-signup-yt-stage"
+            onClick={handlePause}
+            aria-label={`Pause ${title}`}
+          />
+          <div className="pob-signup-yt-bar">
+            <button type="button" className="pob-signup-yt-ctrl" onClick={handlePause}>
+              Pause
+            </button>
+            <button type="button" className="pob-signup-yt-ctrl" onClick={handleToggleMute}>
+              {muted ? 'Unmute' : 'Mute'}
+            </button>
+            <button type="button" className="pob-signup-yt-ctrl" onClick={handleRestart}>
+              Restart
+            </button>
+          </div>
+        </div>
+      )}
       {showPauseCover && (
         <button
           type="button"
           className="pob-signup-yt-cover"
-          onClick={handleResume}
+          onClick={handlePlay}
           aria-label={playerState === 0 ? `Replay ${title}` : `Resume ${title}`}
         >
           <img
