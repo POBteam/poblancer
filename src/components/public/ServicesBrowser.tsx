@@ -14,7 +14,7 @@ export default function ServicesBrowser({initial}:{initial:Data}){
   try{const r=await fetch('/api/public/services?'+params,{signal:abort.signal});const next=await r.json();if(!r.ok)throw new Error(next.message||'Unable to load services.');if(abort.signal.aborted)return;setData(next);setQuery(params.toString());if(navigate)history.pushState(null,'','/services/'+(params.size?'?'+params:''));}
   catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Unable to load services.');}finally{if(!abort.signal.aborted)setBusy(false);}
  }
- useEffect(()=>{const params=new URLSearchParams(location.search);if(params.size)void load(params,false);const pop=()=>void load(new URLSearchParams(location.search),false);addEventListener('popstate',pop);return()=>{pending.current?.abort();removeEventListener('popstate',pop);};},[]);
+ useEffect(()=>{const params=new URLSearchParams(location.search);void load(params,false);const pop=()=>void load(new URLSearchParams(location.search),false);addEventListener('popstate',pop);return()=>{pending.current?.abort();removeEventListener('popstate',pop);};},[]);
  function change(key:string,value:string){const params=new URLSearchParams(query);params.set(key,value);if(key!=='paged')params.delete('paged');void load(params);}
  const params=new URLSearchParams(query);
  const videoUrl=youtubeEmbedUrl(data.hero.video);
