@@ -94,7 +94,8 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
   assert.match(noCc, /enablejsapi/);
   assert.match(noCc, /unloadModule/);
   assert.match(noCc, /'captions'/);
-  assert.match(noCc, /playlist:\s*videoId/);
+  assert.match(noCc, /loop:\s*'0'/);
+  assert.match(noCc, /requestFullscreen/);
   assert.match(noCc, /playerState === 2 \|\| playerState === 0/);
   assert.match(fs.readFileSync('src/components/FreelancerWelcomeVideo.tsx', 'utf8'), /NoCaptionYouTubeEmbed/);
   assert.match(fs.readFileSync('src/components/Registration.tsx', 'utf8'), /NoCaptionYouTubeEmbed/);
