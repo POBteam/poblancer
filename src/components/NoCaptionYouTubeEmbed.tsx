@@ -1,5 +1,6 @@
 'use client';
 
+import './signup-fullscreen.css';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 
 type NoCaptionYouTubeEmbedProps = {
@@ -47,6 +48,23 @@ export default function NoCaptionYouTubeEmbed({
   loading,
 }: NoCaptionYouTubeEmbedProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState('');
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === wrapper.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  async function toggleFullscreen() {
+    try {
+      setFullscreenError('');
+      if (document.fullscreenElement === wrapper.current) await document.exitFullscreen();
+      else await wrapper.current!.requestFullscreen();
+    } catch {
+      setFullscreenError('Fullscreen is unavailable in this browser.');
+    }
+  }
   const playerId = useId();
   const [origin, setOrigin] = useState('');
   const [playerState, setPlayerState] = useState<number | null>(null);
@@ -148,8 +166,9 @@ export default function NoCaptionYouTubeEmbed({
     playsinline: '1',
     controls: '0',
     iv_load_policy: '3',
-    fs: '0',
+    fs: '1',
     disablekb: '1',
+    loop: '0',
     cc_load_policy: '0',
     enablejsapi: '1',
   });
@@ -161,7 +180,7 @@ export default function NoCaptionYouTubeEmbed({
   const showPauseCover = isPausedOrEnded;
 
   return (
-    <div className={isPlaying ? 'pob-signup-yt-wrap is-playing' : 'pob-signup-yt-wrap'}>
+    <div ref={wrapper} className={isPlaying ? 'pob-signup-yt-wrap is-playing' : 'pob-signup-yt-wrap'}>
       {origin ? (
         <iframe
           ref={iframeRef}
@@ -170,6 +189,7 @@ export default function NoCaptionYouTubeEmbed({
           loading={loading}
           allow={autoplay ? 'autoplay; encrypted-media; picture-in-picture' : 'encrypted-media; picture-in-picture'}
           referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
           tabIndex={-1}
           onLoad={syncDisable}
         />
@@ -216,6 +236,10 @@ export default function NoCaptionYouTubeEmbed({
           </span>
         </button>
       )}
+      <button type="button" className="pob-signup-yt-ctrl pob-video-fullscreen" onClick={toggleFullscreen} aria-pressed={fullscreen}>
+        {fullscreen ? 'Exit full screen' : 'Full screen'}
+      </button>
+      {fullscreenError && <span className="pob-video-fullscreen-error" role="status">{fullscreenError}</span>}
     </div>
   );
 }
