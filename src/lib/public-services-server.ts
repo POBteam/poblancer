@@ -2,7 +2,7 @@ import 'server-only';
 import {extractServices,serviceQuery,privateServiceQuery} from './public-services.mjs';
 import assetMap from '../data/service-assets.json';
 import snapshot from '../data/services-source.json';
-import {resolveWordPressOrigin} from './public-routes.mjs';
+import {resolveWordPressOrigin,wpPublicHeaders} from './public-routes.mjs';
 import {fetchWpArchiveHtml} from './wp-public-fetch';
 const origin=resolveWordPressOrigin();
 export function serviceAssets(data:ReturnType<typeof extractServices>){return {...data,cards:data.cards.map(c=>({...c,image:asset(c.image),avatar:asset(c.avatar)}))};}
@@ -11,6 +11,28 @@ export function initialServices(){return serviceAssets(extractServices(snapshot.
 export async function readServices(params:URLSearchParams){
  const query=serviceQuery(params),page=query.get('paged')||'1';query.delete('paged');
  const fetchInit=privateServiceQuery(query)?{cache:'no-store' as const}:{next:{revalidate:300,tags:['public-services']}};
+ if (!query.size) {
+  const endpoint = new URL('/wp-json/wp/v2/pages?slug=services&_fields=content.rendered', origin);
+  const response = await fetch(endpoint, {...fetchInit, headers: wpPublicHeaders('application/json', origin), signal: AbortSignal.timeout(15000)});
+  if (response.ok) {
+   const records = await response.json();
+   const fragment = records[0]?.content?.rendered;
+   if (typeof fragment === 'string') {
+    const listing = extractServices(fragment,origin,true);
+    const total = Number(listing.count.match(/Showing all ([0-9]+) results/i)?.[1]);
+    if (listing.pages === 1 && total > 0 && total === listing.cards.length) {
+     const perPage = 6;
+     const pages = Math.ceil(total / perPage);
+     const current = Math.min(Number(page), pages);
+     const offset = (current - 1) * perPage;
+     const layout = initialServices();
+     return serviceAssets({...listing, hero: layout.hero, groups: layout.groups, page: current, pages,
+      cards: listing.cards.slice(offset, offset + perPage),
+      count: `Showing ${offset + 1} - ${Math.min(offset + perPage,total)} of ${total} results`});
+    }
+   }
+  }
+ }
  const html=await fetchWpArchiveHtml({
   origin,
   basePath:'/services/',
