@@ -24,7 +24,9 @@ export async function fetchWpArchiveHtml(opts) {
   let response = await fetchFn(buildUrl(pageNum), reqInit);
   if (response.status === 404 && pageNum > 1) {
     response.body?.cancel?.().catch(() => {});
-    response = await fetchFn(buildUrl(1), reqInit);
+    const fallback = buildUrl(1);
+    if (opts.compactServiceArchive) fallback.searchParams.set('paged', String(pageNum));
+    response = await fetchFn(fallback, reqInit);
   }
   const declared = Number(response.headers.get('content-length'));
   const compact = opts.compactServiceArchive === true;
