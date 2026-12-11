@@ -4,14 +4,26 @@ import {detailLink} from '../../lib/public-detail.mjs';
 import {useEffect,useRef,useState} from 'react';
 import {youtubeEmbedUrl} from '../../lib/public-video.mjs';
 import homeIcons from '../../lib/home-icons.json';
-import type {extractServices} from '../../lib/public-services.mjs';
+import {extractServices} from '../../lib/public-services.mjs';
 type Data=ReturnType<typeof extractServices>;
 export default function ServicesBrowser({initial}:{initial:Data}){
  const [data,setData]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
  const filter=useRef<HTMLDialogElement>(null),video=useRef<HTMLDialogElement>(null),pending=useRef<AbortController|null>(null);
  const [play,setPlay]=useState(false);
  async function load(params:URLSearchParams, navigate=true){pending.current?.abort();const abort=new AbortController();pending.current=abort;setBusy(true);setError('');
-  try{const r=await fetch('/api/public/services?'+params,{signal:abort.signal});const next=await r.json();if(!r.ok)throw new Error(next.message||'Unable to load services.');if(abort.signal.aborted)return;setData(next);setQuery(params.toString());if(navigate)history.pushState(null,'','/services/'+(params.size?'?'+params:''));}
+  try{const r=await fetch('/api/public/services?'+params,{signal:abort.signal});let next=await r.json();
+   if(!r.ok){
+    if([...params.keys()].some(key=>key!=='paged'))throw new Error(next.message);
+    const catalog=await fetch('https://poblancer.pob.com.ng/wp-json/wp/v2/pages?slug=services&_fields=content.rendered',{credentials:'omit',signal:abort.signal});
+    if(!catalog.ok)throw new Error(next.message);
+    const records=await catalog.json();
+    const listing=extractServices(records[0]?.content?.rendered,'https://poblancer.pob.com.ng',true);
+    const total=Number(listing.count.match(/Showing all ([0-9]+) results/i)?.[1]);
+    if(!total||total!==listing.cards.length||listing.pages!==1)throw new Error(next.message);
+    const pages=Math.ceil(total/6),page=Math.min(pages,Math.max(1,Number(params.get('paged'))||1)),offset=(page-1)*6;
+    next={...initial,page,pages,cards:listing.cards.slice(offset,offset+6),count:`Showing ${offset+1} - ${Math.min(total,offset+6)} of ${total} results`};
+   }
+   if(abort.signal.aborted)return;setData(next);setQuery(params.toString());if(navigate)history.pushState(null,'','/services/'+(params.size?'?'+params:''));}
   catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Unable to load services.');}finally{if(!abort.signal.aborted)setBusy(false);}
  }
  useEffect(()=>{const params=new URLSearchParams(location.search);void load(params,false);const pop=()=>void load(new URLSearchParams(location.search),false);addEventListener('popstate',pop);return()=>{pending.current?.abort();removeEventListener('popstate',pop);};},[]);
