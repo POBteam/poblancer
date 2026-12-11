@@ -21,5 +21,7 @@ export async function readServices(params:URLSearchParams){
   errorMessage:'Unable to load service results at this time.',
   sizeErrorMessage:'Unable to display service results. Please refine your search.',
  });
- return serviceAssets(extractServices(html,origin));
+ const results = extractServices(html,origin);
+ if (results.page !== Number(page)) throw new Error('WordPress returned a different service results page.');
+ return serviceAssets(results);
 }
