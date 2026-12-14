@@ -2,7 +2,14 @@
 defined('ABSPATH') || exit;
 final class POB_Video_Portfolio {
     const META='_pob_video_portfolio';
-    public static function boot(){add_action('rest_api_init',function(){register_rest_route('poblancer/v1','/video-portfolio',[
+    public static function boot(){
+        add_filter('upload_mimes',static function($types){
+            if(defined('REST_REQUEST') && REST_REQUEST && class_exists('WP_Freeio_User') && is_user_logged_in() && !current_user_can('manage_options') && WP_Freeio_User::is_freelancer()){
+                foreach($types as $ext=>$mime) if(str_starts_with($mime,'video/')) unset($types[$ext]);
+            }
+            return $types;
+        });
+        add_action('rest_api_init',function(){register_rest_route('poblancer/v1','/video-portfolio',[
         ['methods'=>'GET','callback'=>[__CLASS__,'read'],'permission_callback'=>'__return_true'],
         ['methods'=>'POST','callback'=>[__CLASS__,'save'],'permission_callback'=>[POB_Addons::class,'permission']],
     ]);});}
@@ -23,15 +30,6 @@ final class POB_Video_Portfolio {
                 $profile=$author && class_exists('WP_Freeio_User') ? (int)WP_Freeio_User::get_freelancer_by_user_id($author) : 0;
                 if(!$profile || get_post_type($profile)!=='freelancer' || get_post_status($profile)!=='publish') $profile=0;
                 if($profile) $items=array_merge($items,self::rows($profile));
-            }
-            if($profile && class_exists('POB_Portfolio_Links')){
-                $links=POB_Portfolio_Links::rows($profile);
-                if(POB_Portfolio_Links::is_vetted($profile) || get_post_meta($profile,'_pob_public_links_revision',true)===self::revision($links)){
-                    foreach($links as $link){
-                        $clip=self::normalize([$link],0);
-                        if(!is_wp_error($clip) && isset($clip[0])) $items[]=$clip[0];
-                    }
-                }
             }
             $unique=[];
             foreach($items as $clip) $unique[$clip['provider'].':'.$clip['video_id']] ??= $clip;
@@ -68,6 +66,11 @@ final class POB_Video_Portfolio {
         }return $out;
     }
     public static function save($r){$p=$r->get_json_params();$id=absint($p['id']??0);if(!self::valid_post($id)||!self::owns($id))return new WP_Error('pob_owner','This portfolio belongs to another account.',['status'=>403]);
+        $existing=array_column(self::rows($id),'attachment_id');
+        foreach((array)($p['items']??[]) as $row){
+            $attachment=absint($row['attachment_id']??0);
+            if($attachment && !in_array($attachment,$existing,true))return new WP_Error('pob_video_link','Paste a public video link instead of uploading a video.',['status'=>422]);
+        }
         $rows=self::normalize($p['items']??null,WP_Freeio_User::get_user_id());if(is_wp_error($rows))return $rows;
         global $wpdb;$lock='pob_video_portfolio_'.$id;if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)',$lock))!==1)return new WP_Error('pob_busy','This portfolio is being updated. Try again shortly.',['status'=>409]);
         try{wp_cache_delete($id,'post_meta');$before=self::rows($id);if(($p['revision']??'')!==self::revision($before))return new WP_Error('pob_stale','The portfolio changed. Reload it before saving.',['status'=>409]);

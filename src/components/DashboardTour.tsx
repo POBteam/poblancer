@@ -27,11 +27,18 @@ const FREELANCER_STEPS: TourStep[] = [
     tip: 'Click "Edit Profile" anytime to update your credentials and public bio.'
   },
   {
-    title: 'Add Portfolio & Job Experience',
+    title: 'Send work samples for QA review',
     tag: 'Portfolio',
-    description: 'Showcase past work samples and real client deliverables. POBlancer supports YouTube and Instagram video embeds as well as high-resolution images to showcase real client deliverables.',
-    selector: 'nav a[href="#profile"], aside.account-panel',
-    tip: 'A strong visual portfolio increases buyer conversion by over 300%.'
+    description: 'Open Profile and scroll to Portfolio for QA review. Name each sample, then paste your website, Canva, Behance or Instagram page link, or upload a PDF or image. Select Submit work samples for QA review.',
+    selector: '#portfolio-links, a[href="#profile"]',
+    tip: 'Social profiles stay internal. Remove personal contact details from every sample.'
+  },
+  {
+    title: 'Show videos on your gigs',
+    tag: 'Video Portfolio Gallery',
+    description: 'Under Profile, find Video Portfolio Gallery. Open a public YouTube, Vimeo, Instagram or Facebook video. Tap Share, then Copy link. Paste that video link, choose portrait or landscape and select Save video portfolio.',
+    selector: '#video-portfolio-gallery, a[href="#profile"]',
+    tip: 'Use one video post per link. No video uploads or embed code. For a gig-specific video, save and preview the gig first.'
   },
   {
     title: 'Create Your First Service Gig',

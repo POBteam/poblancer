@@ -65,7 +65,7 @@ final class POB_Portfolio_Admin {
   echo '<h4 style="margin:16px 0 8px">Submitted Portfolio, Past Jobs &amp; Work Review Links</h4>';
   for($j=0;$j<12;$j++){$l=$links[$j]??[];echo '<fieldset style="padding:10px 0;border-bottom:1px solid #eee"><legend>Submitted Link '.($j+1).'</legend><p><label>Label <input class="widefat" name="pob_portfolio_links['.$j.'][title]" maxlength="100" value="'.esc_attr($l['title']??'').'"></label></p><p><label>URL <input class="widefat" type="url" name="pob_portfolio_links['.$j.'][url]" value="'.esc_attr($l['url']??'').'"></label></p></fieldset>';}
  }
- public static function render($post){$rows=(array)get_post_meta($post->ID,POB_Video_Portfolio::META,true);wp_nonce_field('pob_portfolio_admin_'.$post->ID,'pob_portfolio_nonce');echo '<p>Edit the same videos shown in the React freelancer profile or service gallery. Enter YouTube, public Instagram, or public Facebook video links. Blank rows are ignored. Check Remove to delete a video.</p><input type="hidden" name="pob_portfolio_revision" value="'.esc_attr(hash('sha256',wp_json_encode(array_values($rows)))).'">';
+ public static function render($post){$rows=(array)get_post_meta($post->ID,POB_Video_Portfolio::META,true);wp_nonce_field('pob_portfolio_admin_'.$post->ID,'pob_portfolio_nonce');echo '<p>Edit the same videos shown in the React freelancer profile or service gallery. Enter public YouTube, Vimeo, Instagram or Facebook video links. Blank rows are ignored. Check Remove to delete a video.</p><input type="hidden" name="pob_portfolio_revision" value="'.esc_attr(hash('sha256',wp_json_encode(array_values($rows)))).'">';
   for($i=0;$i<12;$i++){$r=$rows[$i]??[];echo '<fieldset style="padding:12px 0;border-bottom:1px solid #ddd"><legend>Video '.($i+1).'</legend><p><label>Title <input class="widefat" name="pob_portfolio['.$i.'][title]" maxlength="100" value="'.esc_attr($r['title']??'').'"></label></p><p><label>Video link <input class="widefat" type="url" name="pob_portfolio['.$i.'][url]" value="'.esc_attr($r['url']??'').'" '.(!empty($r['attachment_id'])?'readonly':'').'></label></p><input type="hidden" name="pob_portfolio['.$i.'][attachment_id]" value="'.absint($r['attachment_id']??0).'"><label>Format <select name="pob_portfolio['.$i.'][aspect]"><option value="16:9" '.selected($r['aspect']??'16:9','16:9',false).'>Landscape 16:9</option><option value="9:16" '.selected($r['aspect']??'','9:16',false).'>Portrait 9:16</option></select></label> <label><input type="checkbox" name="pob_portfolio['.$i.'][remove]" value="1"> Remove</label></fieldset>';}
  }
  public static function save($id,$post){
@@ -80,7 +80,7 @@ final class POB_Portfolio_Admin {
    $clean_links=POB_Portfolio_Links::normalize((array)wp_unslash($_POST['pob_portfolio_links']??[]));
    if(!is_wp_error($clean_links)){
     update_post_meta($id,POB_Portfolio_Links::META,$clean_links);
-    POB_Portfolio_Links::sync_video_links($id,$clean_links,(int)$post->post_author);
+
    }
    if(!empty($_POST['pob_portfolio_vetted'])){update_post_meta($id,POB_Portfolio_Links::VETTED_META,'1');}else{delete_post_meta($id,POB_Portfolio_Links::VETTED_META);}
   }

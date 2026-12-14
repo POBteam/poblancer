@@ -464,7 +464,7 @@ export default function OnboardingModal({
 
      <div className="pob-onboarding-section">
       <h3>2. Past Jobs, Portfolio &amp; Social Links <small>(Up to 3 · Reviewed by Quality Assurance)</small></h3>
-      <p className="fine">Submit up to 3 links to past jobs, live websites, Behance, GitHub, LinkedIn, Instagram, or YouTube work. Do not include personal contact info, email addresses, or phone numbers.</p>
+      <p className="fine">Paste up to 3 links to your website, Canva work, Behance projects or Instagram page for QA review. Social profiles stay internal. Add individual public videos later under Profile in the Video Portfolio Gallery. Do not include personal contact info, email addresses, or phone numbers.</p>
       <div className="pob-links-stack">
        {portfolioLinks.map((item,idx)=><div className="pob-link-pair" key={idx}>
         <label>Work {idx+1} Label / Platform

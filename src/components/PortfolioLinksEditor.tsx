@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
-import {api,sessionNonce,type Session} from '@/lib/client';
+import {api,upload,sessionNonce,type Session} from '@/lib/client';
 import {mutate} from './ScreenTools';
 
 export type PortfolioLink={title:string;url:string};
@@ -23,7 +23,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
   }catch(e){
    setError((e as Error).message);
   }
- },[id,session]);
+ },[id,session.nonce]);
 
  useEffect(()=>{void load();},[load]);
 
@@ -55,11 +55,13 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
  }
 
  return <section id="portfolio-links" className="panel portfolio-editor">
-  <h2>Portfolio, Past Jobs &amp; Work Review Links</h2>
-  <p>Save up to 12 work samples. Public YouTube, Vimeo, Instagram and Facebook videos appear on your profile and gigs. Other website links appear on your profile immediately after saving. Social profile pages stay private.</p>
-  <p role="note" style={{padding:14,borderLeft:"4px solid #e5a30b",background:"#fff8e6",color:"#553a08"}}><strong>Keep your contact details private.</strong> Do not include phone numbers, email addresses, WhatsApp links or other personal contact details in videos, captions or linked pages. Our Quality Assurance team may suspend your account for violations.</p>
-  {revision&&<p className="fine">CV review: <strong>{vetted?'Approved':'Pending internal QA review'}</strong></p>}
-
+  <h2>Portfolio for QA review</h2>
+  <p>Where can we see your past work? Add up to 12 samples. For each one, paste a link to your website, a Canva view link, a Behance project or your Instagram page. You can also upload a document or image instead.</p>
+  <div role="note" style={{background:'#eef3ff',padding:16,borderLeft:'4px solid #000F8F',borderRadius:8,color:'#000B4F'}}>
+   <strong>Important policy:</strong> Every freelancer on POBlancer, especially POB Internally Trained Freelancers and POB Experienced Freelancers, is required to submit past jobs or social pages for internal verification. Non-video social profile pages stay internal and are never displayed publicly. Do not include personal contact details (emails, phone numbers, WhatsApp links, or direct contact links) inside your CV or portfolio links, as violations may lead to temporary account suspension.
+   {revision&&<div style={{color:'#000B4F',marginTop:10}}>QA status: <strong>{vetted?'Approved':'Pending internal QA review'}</strong></div>}
+  </div>
+  <p>Quality Assurance reviews these samples before publication. To show a video on your gigs, use the Video Portfolio Gallery below.</p>
   {error&&<p className="alert" role="alert">{error} <button className="text-button" type="button" onClick={()=>void load()}>Reload links</button></p>}
   {!revision&&!error&&<p role="status">Loading portfolio links…</p>}
 
@@ -67,21 +69,33 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
    <fieldset disabled={busy||disabled}>
     <legend className="home-visually-hidden">Portfolio and work review links</legend>
     {rows.map((r,i)=><div className="portfolio-edit-row" key={i}>
-     <h3>Work or Social Link {i+1}</h3>
-     <label>Label or Platform
+     <h3>Work sample {i+1}</h3>
+     <label>Platform or sample name
       <input type="text" value={r.title} maxLength={100} placeholder="e.g. Past Client Project, Behance Work, Instagram Page" onChange={e=>update(i,{title:e.target.value})}/>
      </label>
-     <label>Link URL (No personal phone, email, or WhatsApp contact links)
+     <label>Link to your work or social page
       <input type="url" value={r.url} maxLength={500} placeholder="https://…" onChange={e=>update(i,{url:e.target.value})}/>
      </label>
+     {!r.url&&<label>Or upload a work sample (PDF, JPG, PNG or WebP, up to 5 MB)
+      <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={async e=>{
+       const file=e.target.files?.[0];e.target.value='';if(!file)return;
+       setError('');setStatus('');
+       if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880){setError('Choose a PDF, JPG, PNG or WebP up to 5 MB.');return;}
+       setBusy(true);
+       try{const media=await upload(file,session);if(!media.source_url)throw new Error('No file link returned.');
+        update(i,{url:media.source_url,title:r.title.trim()||file.name.slice(0,100)});setStatus('File uploaded. Submit your work samples for QA review to finish.');
+       }catch(err){setError((err as Error).message);}finally{setBusy(false);}
+      }}/>
+      <small>Uploads have a direct file link. Only upload work you have permission to share.</small>
+     </label>}
      <div className="listing-toolbar">
-      <button type="button" className="button" onClick={()=>setRows(rows.length>1?rows.filter((_,n)=>n!==i):[{title:'',url:''}])}>Remove link</button>
+      <button type="button" className="button" onClick={()=>setRows(rows.length>1?rows.filter((_,n)=>n!==i):[{title:'',url:''}])}>Remove sample</button>
       <button type="button" className="button" disabled={i===0} onClick={()=>{const next=[...rows];[next[i-1],next[i]]=[next[i],next[i-1]];setRows(next);}}>Move up</button>
      </div>
     </div>)}
     <div className="listing-toolbar">
-     <button type="button" className="button" disabled={rows.length>=12} onClick={()=>setRows([...rows,{title:'',url:''}])}>Add Another Link</button>
-     <button type="submit" className="button primary">{busy?'Saving…':'Save portfolio links'}</button>
+     <button type="button" className="button" disabled={rows.length>=12} onClick={()=>setRows([...rows,{title:'',url:''}])}>Add another sample</button>
+     <button type="submit" className="button primary">{busy?'Saving…':'Submit work samples for QA review'}</button>
     </div>
    </fieldset>
   </form>}

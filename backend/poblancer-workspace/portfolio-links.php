@@ -62,7 +62,7 @@ final class POB_Portfolio_Links {
      * Older private submissions remain private until the freelancer saves them for publication.
      */
     public static function public_rows($id) {
-        if (!self::is_vetted($id) && get_post_meta($id, '_pob_public_links_revision', true) !== self::revision(self::rows($id))) return [];
+        if (!self::is_vetted($id)) return [];
         return array_values(array_filter(self::rows($id), fn($row) => !empty($row['url']) && !self::is_social_url($row['url'])));
     }
 
@@ -117,46 +117,6 @@ final class POB_Portfolio_Links {
         return $out;
     }
 
-    /**
-     * Automatically mirror YouTube, Instagram, and Facebook video URLs from submitted portfolio links
-     * into the Video Portfolio Gallery carousel so UGC creators and video editors show embedded work.
-     */
-    public static function sync_video_links($post_id, $links, $owner) {
-        if (!class_exists('POB_Video_Portfolio') || !is_array($links) || empty($links)) return;
-        $existing = get_post_meta($post_id, POB_Video_Portfolio::META, true);
-        $existing = is_array($existing) ? array_values($existing) : [];
-        $candidates = [];
-        foreach ($links as $item) {
-            if (empty($item['url'])) continue;
-            $url = (string) $item['url'];
-            $single = POB_Video_Portfolio::normalize([['title' => $item['title'] ?? '', 'url' => $url, 'aspect' => '16:9']], $owner);
-            if (!is_wp_error($single) && !empty($single[0])) {
-                $candidates[] = $single[0];
-            }
-        }
-        if (empty($candidates)) return;
-
-        $merged = $existing;
-        $seen = [];
-        foreach ($merged as $m) {
-            if (!empty($m['provider']) && !empty($m['video_id'])) {
-                $seen[$m['provider'] . ':' . $m['video_id']] = true;
-            }
-        }
-        $changed = false;
-        foreach ($candidates as $cand) {
-            $k = $cand['provider'] . ':' . $cand['video_id'];
-            if (!isset($seen[$k]) && count($merged) < 12) {
-                $seen[$k] = true;
-                $merged[] = $cand;
-                $changed = true;
-            }
-        }
-        if ($changed) {
-            update_post_meta($post_id, POB_Video_Portfolio::META, $merged);
-        }
-    }
-
     public static function read($r) {
         $id = absint($r['id']);
         $edit = $r['context'] === 'edit';
@@ -200,7 +160,7 @@ final class POB_Portfolio_Links {
                 delete_post_meta($id, self::VETTED_META);
             }
             if (self::rows($id) !== $rows) return new WP_Error('pob_save', 'Unable to save links.', ['status'=>500]);
-            update_post_meta($id, '_pob_public_links_revision', self::revision($rows));
+
             $saved = self::rows($id);
             $response = new WP_REST_Response([
                 'ok'       => true,
@@ -208,7 +168,7 @@ final class POB_Portfolio_Links {
                 'vetted'   => self::is_vetted($id),
                 'items'    => $saved,
                 'revision' => self::revision($saved),
-                'message'  => 'Portfolio links saved. Public videos appear in your gallery.',
+                'message'  => 'Work samples saved for Quality Assurance review.',
             ]);
             $response->header('Cache-Control', 'private, no-store');
             return $response;

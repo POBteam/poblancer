@@ -79,7 +79,13 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
   assert.doesNotMatch(gallery, /allow-popups|allow-top-navigation/);
 
   const linksPhp = fs.readFileSync('backend/poblancer-workspace/portfolio-links.php', 'utf8');
-  assert.match(linksPhp, /sync_video_links/);
+  assert.doesNotMatch(linksPhp, /sync_video_links/);
+  assert.match(linksPhp, /if \(!self::is_vetted/);
+  const videos = fs.readFileSync('src/components/VideoPortfolioEditor.tsx','utf8');
+  assert.doesNotMatch(videos,/type="file"|wp\/v2\/media/);
+  assert.match(videos,/Copy link/);
+  assert.match(portfolioEditor,/type="file"/);
+  assert.match(fs.readFileSync('src/components/Workspace.tsx','utf8'),/data\.onboarding\?\.required&&session&&<OnboardingModal/);
 
   const videoPhp = fs.readFileSync('backend/poblancer-workspace/video-portfolio.php', 'utf8');
   assert.match(videoPhp, /facebook\.com/);
@@ -114,3 +120,4 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
   assert.match(css, /\.pob-onboarding-body\{[^}]*overflow-y:auto/);
   assert.match(css, /\.pob-onboarding-callout>strong/);
 });
+
