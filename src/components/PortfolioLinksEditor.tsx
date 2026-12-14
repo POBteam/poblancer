@@ -81,7 +81,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
     </div>)}
     <div className="listing-toolbar">
      <button type="button" className="button" disabled={rows.length>=12} onClick={()=>setRows([...rows,{title:'',url:''}])}>Add Another Link</button>
-     <button type="submit" className="button primary">{busy?'Saving…':'Submit Links for QA Review'}</button>
+     <button type="submit" className="button primary">{busy?'Saving…':'Save portfolio links'}</button>
     </div>
    </fieldset>
   </form>}
