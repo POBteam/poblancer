@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
 import {api,upload,sessionNonce,type Session} from '@/lib/client';
+import PortfolioReminder from './PortfolioReminder';
 import {mutate} from './ScreenTools';
 
 export type PortfolioLink={title:string;url:string};
@@ -8,6 +9,7 @@ export type PortfolioLink={title:string;url:string};
 export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:number;session:Session;disabled:boolean;onSaved:()=>Promise<void>}){
  const [rows,setRows]=useState<PortfolioLink[]>([]);
  const [revision,setRevision]=useState('');
+ const [submitted,setSubmitted]=useState(false);
  const [vetted,setVetted]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
@@ -19,6 +21,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
    const d=await api('portfolio-links?id='+id+'&context=edit',sessionNonce(session));
    setRevision(d.revision);
    setVetted(Boolean(d.vetted));
+   setSubmitted(Boolean(d.items?.length));
    setRows(Array.isArray(d.items)&&d.items.length?d.items:[{title:'',url:''}]);
   }catch(e){
    setError((e as Error).message);
@@ -44,6 +47,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
    const result=await mutate('poblancer/v1/portfolio-links',session,{id,revision,items:cleaned});
    setRevision(result.revision);
    setVetted(Boolean(result.vetted));
+   setSubmitted(Boolean(result.items?.length));
    setRows(Array.isArray(result.items)&&result.items.length?result.items:[{title:'',url:''}]);
    await onSaved();
    setStatus(result.message||'Portfolio and work review links saved.');
@@ -54,7 +58,8 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
   }
  }
 
- return <section id="portfolio-links" className="panel portfolio-editor">
+ return <section id="portfolio-links" tabIndex={-1} aria-label="Portfolio for QA review" className="panel portfolio-editor">
+  {revision&&!vetted&&<PortfolioReminder submitted={submitted}/>}
   <h2>Portfolio for QA review</h2>
   <p>Where can we see your past work? Add up to 12 samples. For each one, paste a link to your website, a Canva view link, a Behance project or your Instagram page. You can also upload a document or image instead.</p>
   <div role="note" style={{background:'#eef3ff',padding:16,borderLeft:'4px solid #000F8F',borderRadius:8,color:'#000B4F'}}>
