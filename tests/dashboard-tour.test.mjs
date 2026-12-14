@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-test('Dashboard tour component defines complete 11-step walkthroughs for both roles', () => {
+test('Dashboard tour component defines complete walkthroughs for both roles', () => {
   const content = fs.readFileSync(new URL('../src/components/DashboardTour.tsx', import.meta.url), 'utf8');
 
   // Verify freelancer tour topics
   const freelancerTopics = [
     'Welcome to POBlancer Workspace',
     'Complete Your Profile',
-    'Add Portfolio & Job Experience',
+    'Send work samples for QA review',
+    'Show videos on your gigs',
     'Create Your First Service Gig',
     'Understand Service Packages & Add-ons',
     'Manage Your Services',
