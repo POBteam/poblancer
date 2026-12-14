@@ -16,7 +16,7 @@ final class POB_Portfolio_Links {
     }
 
     private static function owns($id) {
-        return POB_Addons::permission() && (int) get_post_field('post_author', $id) === (int) WP_Freeio_User::get_user_id();
+        return POB_Addons::permission() && $id > 0 && (int) WP_Freeio_User::get_freelancer_by_user_id(WP_Freeio_User::get_user_id()) === (int) $id;
     }
 
     private static function valid_post($id) {
@@ -32,7 +32,7 @@ final class POB_Portfolio_Links {
         $host = preg_replace('/^www\./i', '', $host);
         if ($host === '') return true;
         $social_hosts = [
-            'facebook.com', 'fb.com', 'm.facebook.com', 'instagram.com', 'linkedin.com',
+            'youtube.com', 'youtu.be', 'youtube-nocookie.com', 'vimeo.com', 'facebook.com', 'fb.com', 'm.facebook.com', 'instagram.com', 'linkedin.com',
             'twitter.com', 'x.com', 'tiktok.com', 'wa.me', 'whatsapp.com',
             't.me', 'telegram.me', 'snapchat.com', 'threads.net', 'pinterest.com',
         ];
@@ -59,10 +59,10 @@ final class POB_Portfolio_Links {
     }
 
     /**
-     * Public profile only shows QA-approved portfolio links and never exposes social media pages.
+     * Older private submissions remain private until the freelancer saves them for publication.
      */
     public static function public_rows($id) {
-        if (!self::is_vetted($id)) return [];
+        if (!self::is_vetted($id) && get_post_meta($id, '_pob_public_links_revision', true) !== self::revision(self::rows($id))) return [];
         return array_values(array_filter(self::rows($id), fn($row) => !empty($row['url']) && !self::is_social_url($row['url'])));
     }
 
@@ -199,7 +199,8 @@ final class POB_Portfolio_Links {
                 // Re-require QA review whenever links are modified by the freelancer
                 delete_post_meta($id, self::VETTED_META);
             }
-            self::sync_video_links($id, $rows, WP_Freeio_User::get_user_id());
+            if (self::rows($id) !== $rows) return new WP_Error('pob_save', 'Unable to save links.', ['status'=>500]);
+            update_post_meta($id, '_pob_public_links_revision', self::revision($rows));
             $saved = self::rows($id);
             $response = new WP_REST_Response([
                 'ok'       => true,
@@ -207,7 +208,7 @@ final class POB_Portfolio_Links {
                 'vetted'   => self::is_vetted($id),
                 'items'    => $saved,
                 'revision' => self::revision($saved),
-                'message'  => 'Portfolio and work review links saved for internal review.',
+                'message'  => 'Portfolio links saved. Public videos appear in your gallery.',
             ]);
             $response->header('Cache-Control', 'private, no-store');
             return $response;

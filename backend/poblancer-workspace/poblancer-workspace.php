@@ -2,12 +2,12 @@
 /**
  * Plugin Name: POBlancer Workspace
  * Description: Local pilot of a lightweight account frontend backed by Freeio.
- * Version: 0.6.3
+ * Version: 0.6.4
  */
 defined('ABSPATH') || exit;
 
 final class POB_Workspace {
-    const VERSION = '0.6.3';
+    const VERSION = '0.6.4';
     public static function boot() {
         add_action('template_redirect', [__CLASS__, 'render'], -100);
         add_action('rest_api_init', [__CLASS__, 'routes']);

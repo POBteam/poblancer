@@ -1,0 +1,8 @@
+
+.video-portfolio dialog.portfolio-dialog {width:min(94vw,900px,calc((100svh - 165px) * 16 / 9 + 8px))}
+.video-portfolio dialog.portfolio-dialog.portrait {width:min(88vw,440px,calc((100svh - 165px) * 9 / 16 + 8px))}
+.video-portfolio .portfolio-player,.video-portfolio .portfolio-player :is(iframe,video){min-height:0}
+.portfolio-player .pob-signup-yt-wrap {height:100%;width:100%;aspect-ratio:inherit}
+.portfolio-player .pob-signup-yt-wrap iframe {pointer-events:none;height:100%;width:100%;aspect-ratio:inherit}
+.portfolio-player .pob-signup-yt-bar {flex-wrap:wrap}
+.portfolio-player .pob-signup-yt-ctrl {font-size:12px;padding:6px 9px}

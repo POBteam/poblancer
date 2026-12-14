@@ -46,7 +46,7 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
    setVetted(Boolean(result.vetted));
    setRows(Array.isArray(result.items)&&result.items.length?result.items:[{title:'',url:''}]);
    await onSaved();
-   setStatus(result.message||'Portfolio and work review links saved for internal review.');
+   setStatus(result.message||'Portfolio and work review links saved.');
   }catch(err){
    setError((err as Error).message);
   }finally{
@@ -56,9 +56,9 @@ export default function PortfolioLinksEditor({id,session,disabled,onSaved}:{id:n
 
  return <section id="portfolio-links" className="panel portfolio-editor">
   <h2>Portfolio, Past Jobs &amp; Work Review Links</h2>
-  <p>Submit up to 12 links to your completed jobs, live projects, or social media pages. YouTube, Instagram, and Facebook video links automatically populate your Video Portfolio Gallery carousel, while uploaded CVs and non-social links remain hidden until approved by our Quality Assurance team (who may contact you regarding your submission).</p>
-  <p className="fine"><strong>Important policy:</strong> Every freelancer on POBlancer, especially POB Internally Trained Freelancers and POB Experienced Freelancers, is required to submit past jobs or social pages for internal verification. Non-video social profile pages stay internal and are never displayed publicly. Do not include personal contact details (emails, phone numbers, WhatsApp links, or direct contact links) inside your CV or portfolio links, as violations may lead to temporary account suspension.</p>
-  {revision&&<p className="fine">QA status: <strong>{vetted?'Approved for public display (non-social links only)':'Pending internal QA review'}</strong></p>}
+  <p>Save up to 12 work samples. Public YouTube, Vimeo, Instagram and Facebook videos appear on your profile and gigs. Other website links appear on your profile immediately after saving. Social profile pages stay private.</p>
+  <p role="note" style={{padding:14,borderLeft:"4px solid #e5a30b",background:"#fff8e6",color:"#553a08"}}><strong>Keep your contact details private.</strong> Do not include phone numbers, email addresses, WhatsApp links or other personal contact details in videos, captions or linked pages. Our Quality Assurance team may suspend your account for violations.</p>
+  {revision&&<p className="fine">CV review: <strong>{vetted?'Approved':'Pending internal QA review'}</strong></p>}
 
   {error&&<p className="alert" role="alert">{error} <button className="text-button" type="button" onClick={()=>void load()}>Reload links</button></p>}
   {!revision&&!error&&<p role="status">Loading portfolio links…</p>}

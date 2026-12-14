@@ -19,7 +19,7 @@ export async function readPublicPortfolioState(id:number):Promise<PublicPortfoli
   if(!r.ok)return {vetted:false,items:[]};
   const data=await r.json();
   const vetted=Boolean(data?.vetted);
-  const items:PortfolioLink[]=vetted&&Array.isArray(data?.items)?data.items.filter((i:any)=>i&&typeof i.url==='string'&&i.url.trim()!==''):[];
+  const items:PortfolioLink[]=Array.isArray(data?.items)?data.items.filter((i:any)=>i&&typeof i.url==='string'&&i.url.trim()!==''):[];
   return {vetted,items};
  }catch{
   return {vetted:false,items:[]};
@@ -30,7 +30,7 @@ export default async function PublicPortfolioLinks({id,initialItems}:{id:number;
  const items=initialItems??(await readPublicPortfolioState(id)).items;
  if(!items.length)return null;
  return <section className="portfolio-links-showcase" aria-labelledby="portfolio-links-heading">
-  <h2 id="portfolio-links-heading">Verified Work Samples</h2>
+  <h2 id="portfolio-links-heading">Work Samples</h2>
   <ul className="portfolio-links-grid">
    {items.map((item,idx)=><li key={item.url+idx}>
     <a className="portfolio-link-card" href={item.url} target="_blank" rel="noopener noreferrer">
