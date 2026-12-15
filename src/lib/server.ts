@@ -50,11 +50,24 @@ const administrativeFallbackMap: Record<string, string> = {
   '/wp-json/poblancer/v1/logout': '/?pob_ajax=pob_next_logout',
 };
 
+// Keep error codes intact for session retries. Leave conversations and listings alone.
+function dashboardError(payload: unknown) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  const result = {...payload} as Record<string, unknown>;
+  for (const key of ['message', 'error', 'notice']) {
+    const value = result[key];
+    if (typeof value === 'string' && /word\s*press/i.test(value)) {
+      result[key] = "We couldn't complete your request. Please try again or contact POBlancer support.";
+    }
+  }
+  return result;
+}
+
 export async function proxy(request:Request, path:string, requireNonce=false) {
   if(request.method!=='GET' && !validOrigin(request, allowedFrontendOrigins)) return failure("You don't have permission to perform this action from your current browser session.",403);
   if(requireNonce && !request.headers.get('x-wp-nonce')) return failure('Your session has expired. Please sign in again to continue.',401);
   if(canBatchRead(request,path)){
-    try{const out=await batchedRead(request,path);return Response.json(out.body,{status:out.status,headers:privateHeaders});}
+    try{const out=await batchedRead(request,path);return Response.json(out.status >= 400 ? dashboardError(out.body) : out.body,{status:out.status,headers:privateHeaders});}
     catch{return failure("We couldn't load this information right now. Please try again in a moment.",502);}
   }
   const originHeader = request.headers.get('origin') || request.headers.get('referer');
@@ -136,6 +149,10 @@ export async function proxy(request:Request, path:string, requireNonce=false) {
     const nonce=upstream.headers.get('x-wp-nonce');if(nonce)output.set('X-WP-Nonce',nonce);
     // REST commands must return structured results; never relay an unvalidated redirect.
     if(upstream.status>=300 && upstream.status<400) return failure('Please continue this action directly in your POBlancer dashboard.',502);
+    if (upstream.status >= 400 && contentType.includes('application/json')) {
+      const payload = await upstream.json();
+      return Response.json(dashboardError(payload), {status:upstream.status, headers:output});
+    }
     return new Response(body,{status:upstream.status,headers:output});
   } catch(error) {
     if(error instanceof BodyError)return failure(error.message,error.status);
