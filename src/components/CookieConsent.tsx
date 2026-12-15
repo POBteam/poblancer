@@ -206,7 +206,7 @@ export default function CookieConsent() {
                     </div>
                   </div>
                   <p className="cookie-cat-desc">
-                    Required for core website operations, session authentication (WordPress &amp; Next.js cookies), anti-forgery nonces, and checkout security. Cannot be switched off.
+                    These cookies keep you signed in, prevent forged requests and protect checkout. They cannot be switched off.
                   </p>
                 </div>
 
