@@ -1,7 +1,7 @@
 import {supportMarkup} from './support-ui.js?v=0.6.3';
 export function bindDemo(root,cfg,data,exit){
  const toolbar=document.createElement('div');toolbar.className='listing-toolbar';
- toolbar.innerHTML=`<button class="button" id="support-demo">View populated example</button>${data.user.admin?`<a class="button" href="${cfg.home}wp-admin/admin.php?page=pob-support">WordPress support admin</a>`:''}`;
+ toolbar.innerHTML=`<button class="button" id="support-demo">View populated example</button>${data.user.admin?`<a class="button" href="${cfg.home}wp-admin/admin.php?page=pob-support">Support administration</a>`:''}`;
  root.prepend(toolbar);
  toolbar.querySelector('button').onclick=()=>load('primary');
  async function load(role){
