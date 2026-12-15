@@ -15,7 +15,7 @@ export function supportMarkup(s) {
  if(!s) return '<section class="panel"><h1>Project support is unavailable.</h1></section>';
  const canAccess=s.eligible||s.admin||s.cases.length;
  return `<section class="page-heading"><div><span class="eyebrow">PROJECT SUPPORT</span><h1>Keep the deadline. Share the work.</h1><p>Confirmed dates, clear responsibilities and agreed earnings shares.</p></div><button class="button" id="support-refresh">Refresh</button></section>
- <div class="support-mode">${s.demo?'Read-only example with sample data. No records are saved by these demonstration controls.':`${s.local?'Local test environment. ':''}Agreements and notices are saved in WordPress. Existing payouts are unchanged; no money is transferred here.`}</div>
+ <div class="support-mode">${s.demo?'Read-only example with sample data. No records are saved by these demonstration controls.':`${s.local?'Local test environment. ':''}Agreements and notices are saved in POBlancer. Existing payouts are unchanged; no money is transferred here.`}</div>
  ${!canAccess?`<section class="panel"><h2>POB-managed assignments</h2><p>This workflow is available to POB Internally Trained and POB Experienced Freelancers. Your normal account tools remain available.</p></section>`:''}
  ${supportSummary(s)}
  ${s.whatsapp_html?`<section class="whatsapp-notice">${s.whatsapp_html}</section>`:''}
