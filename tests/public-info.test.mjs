@@ -8,8 +8,8 @@ const snapshots=JSON.parse(fs.readFileSync(new URL('../src/data/public-info-page
 const origin='http://poblancer.local';
 const flat=n=>typeof n==='string'?n:(n?.children||[]).map(flat).join(' ');
 const normalized=s=>s.replace(/\s+/g,' ').trim();
-test('Legal migration preserves every word of the original policy bodies',()=>{
- for(const slug of ['terms','privacy-policy','refund_returns-2']){const source=parsePublicHtml(snapshots[slug].html),original=all(source,n=>slug==='terms'?n.attrs['data-id']==='aaa8b21':n.attrs.id==='main')[0];const data=extractInfoPage(snapshots[slug].html,slug,origin);assert.equal(normalized(flat(data.body)),normalized(text(original)));}
+test('Legal migration preserves policy wording apart from updated Terms contact details',()=>{
+ for(const slug of ['terms','privacy-policy','refund_returns-2']){const source=parsePublicHtml(snapshots[slug].html),original=all(source,n=>slug==='terms'?n.attrs['data-id']==='aaa8b21':n.attrs.id==='main')[0];const data=extractInfoPage(snapshots[slug].html,slug,origin);assert.equal(normalized(flat(data.body)),slug==='terms'?normalized(text(original)).replaceAll('No. 4 Majaro Street, Onike, Sabo, Lagos, Nigeria','No. 40 Olarenwaju Street, Akoka, Lagos, Nigeria').replaceAll('freelancer@pob.com.ng','freelancer@pob.ng'):normalized(text(original)));}
 });
 test('Seller and contact retain original sections, FAQ answers and exact form field names',()=>{
  const seller=extractInfoPage(snapshots['become-seller'].html,'become-seller',origin);assert.equal(seller.tabs.length,2);assert.equal(seller.team.members.length,5);assert.equal(seller.groups.features.length,4);assert.equal(seller.faq.length,10);
@@ -26,4 +26,10 @@ test('Agreement downloads resolve to complete PDFs bundled with the React site',
   const bytes=fs.readFileSync(new URL('../public/downloads/'+name,import.meta.url));
   assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>100000);
  }
+});
+
+test('Contact details and office map use the Akoka address',()=>{
+ const page=extractInfoPage(snapshots.contact.html,'contact',origin);
+ assert.match(flat(page.address),/Princesage Online Branding .*40 Olarenwaju Street, Akoka, Lagos, Nigeria.*freelancer@pob\.ng/);
+ assert.equal(new URL(page.map).searchParams.get('q'),'No. 40 Olarenwaju Street, Akoka, Lagos, Nigeria');
 });
