@@ -90,6 +90,13 @@ const FREELANCER_STEPS: TourStep[] = [
     tip: 'Admin replies to both Project Support and Disputes appear directly in your dashboard.'
   },
   {
+    title: 'Calls & Consultations Booking',
+    tag: 'Calls & Scheduling',
+    description: 'Accept or reschedule incoming call requests, turn eligible services into bookable consultancy gigs with custom weekly hours, and manage confirmed appointments in one place.',
+    selector: 'nav a[href="#consultations"], a[href="#consultations"]',
+    tip: 'Configure weekly availability inside Calls & Consultations or directly when editing a service gig.'
+  },
+  {
     title: 'Payments and Earnings',
     tag: 'Earnings & Payouts',
     description: 'Inspect available balance, cleared revenue, and pending transactions. Request secure withdrawals in Nigerian Naira (NGN) directly to your verified bank account.',
@@ -168,6 +175,13 @@ const EMPLOYER_STEPS: TourStep[] = [
     description: 'Discuss deliverables, share reference files, review progress drafts, and provide feedback directly through the encrypted Messages workspace.',
     selector: 'nav a[href="#messages"]',
     tip: 'Keep all project communication on POBlancer for full transparency and record-keeping.'
+  },
+  {
+    title: 'Calls & Consultancy Appointments',
+    tag: 'Calls & Scheduling',
+    description: 'Request calls directly from freelancer profiles and services, or book fixed-slot consultancy sessions with transparent time zone display and payment protection.',
+    selector: 'nav a[href="#consultations"], a[href="#consultations"]',
+    tip: 'Track approvals, rescheduled slots, private meeting details, and checkout links in Calls & Consultations.'
   },
   {
     title: 'Monitoring Orders & Delivery Progress',

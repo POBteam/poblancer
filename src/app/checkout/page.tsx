@@ -37,7 +37,8 @@ export default function Checkout(){
    {data.status==='pending'&&<p role="status">Payment is awaiting confirmation from your payment provider.</p>}
    <div dangerouslySetInnerHTML={{__html:data.instructions}}/>
    <div style={{display:'flex',gap:'12px',flexWrap:'wrap',marginTop:'12px'}}>
-    <a className="button primary" href="/workspace#agreements">View Project Agreements</a>
+    <a className="button primary" href="/workspace#consultations">Calls &amp; Consultations</a>
+    <a className="button" href="/workspace#agreements">View Project Agreements</a>
     <a className="button" href="/workspace#bought-services">Open Bought Services</a>
    </div>
   </>:data&&<form onChange={()=>setReviewed(false)} onSubmit={async e=>{

@@ -310,3 +310,53 @@ main,.panel,.plan-card,.messages-layout>*{min-width:0}.panel,.plan-card,.message
 }
 
 
+
+/* Consultancy & Call Booking Dashboard + Editor */
+.pob-consult-editor{margin-top:20px}
+.pob-toggle-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#f3f1fc;color:#010b62;font-weight:600;font-size:13px;cursor:pointer}
+.pob-consult-fields{display:grid;gap:16px;margin-top:14px}
+.pob-checkbox-row{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #e4e1f0;border-radius:8px;background:#faf9fe;font-size:14px}
+.pob-checkbox-row input{width:18px;height:18px;margin-top:2px;flex-shrink:0}
+.pob-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pob-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pob-weekly-box{border:1px solid #e4e1f0;border-radius:10px;padding:14px;background:#fff}
+.pob-weekly-grid{display:grid;gap:8px;margin-top:10px}
+.pob-weekly-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;background:#f9f8fe;flex-wrap:wrap}
+.pob-day-check{display:flex;align-items:center;gap:8px;min-width:120px;font-weight:600}
+.pob-day-times{display:flex;align-items:center;gap:8px}
+.pob-day-off{font-size:13px;color:#6b7177}
+.pob-filter-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pob-filter-tabs button{border:1px solid #d8d5ec;background:#fff;color:#171347;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.pob-filter-tabs button[aria-selected="true"]{background:#010b62;color:#fff;border-color:#010b62}
+.pob-tz-picker{display:grid;gap:4px;font-size:12px;font-weight:600;color:#4a4d68}
+.pob-consult-list{display:grid;gap:16px}
+.pob-consult-card{display:grid;gap:14px}
+.pob-card-focused{border-color:#010b62;box-shadow:0 0 0 2px #e1deff}
+.pob-card-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid #eceaf6;padding-bottom:12px}
+.pob-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.pob-badge{display:inline-block;padding:3px 9px;border-radius:999px;background:#efedfa;color:#010b62;font-size:12px;font-weight:700}
+.pob-type-consultancy{background:#e3f4ec;color:#0b5d3b}
+.pob-status{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#ecebf5;color:#171347}
+.pob-status-confirmed,.pob-status-accepted{background:#e3f4ec;color:#0b5d3b}
+.pob-status-awaiting_payment,.pob-status-reschedule_proposed{background:#fff4d8;color:#7c5200}
+.pob-status-late_payment_conflict,.pob-status-payment_failed{background:#fdeaea;color:#8f1d1d}
+.pob-meta-line{font-size:14px;color:#4d516b;margin:4px 0 0}
+.pob-slot-box{text-align:right;font-size:13px;color:#4d516b}
+.pob-slot-box strong{display:block;font-size:15px;color:#010b62;margin-top:2px}
+.pob-proposed-pill{margin:4px 0 0;color:#7c5200;font-weight:600}
+.pob-expiry-note{margin:4px 0 0;color:#9b2c2c;font-weight:600}
+.pob-private-contact-box{margin-top:10px;padding:12px;border:1px dashed #c8c3eb;border-radius:8px;background:#faf9fe}
+.pob-private-heading{font-size:12px;font-weight:700;color:#010b62;margin:0 0 6px}
+.pob-inline-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pob-inline-form input{flex:1;min-width:200px}
+.pob-card-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pob-resched-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:8px;background:#f7f6fc;align-items:end}
+.pob-detail-drawer{display:grid;gap:12px;padding-top:10px;border-top:1px solid #eceaf6}
+.pob-audit-list{margin:0;padding-left:18px;font-size:13px;color:#4d516b;display:grid;gap:5px}
+.pob-success{padding:10px 14px;border-radius:8px;background:#e5f6ed;color:#0b5d3b;font-weight:600}
+.pob-error{padding:10px 14px;border-radius:8px;background:#fdeaea;color:#8f1d1d;font-weight:600}
+.pob-muted{color:#5e627b;font-size:14px}
+@media(max-width:720px){
+ .pob-grid-2,.pob-grid-3,.pob-resched-form{grid-template-columns:1fr}
+ .pob-slot-box{text-align:left}
+}

@@ -1,5 +1,6 @@
 import JobApplication from './JobApplication';
 import PublicAction from './PublicAction';
+import {BookConsultancyWidget,RequestCallButton} from './ConsultancyPublic';
 import ProjectProposal from './ProjectProposal';
 import PublicVideoPortfolio from './PublicVideoPortfolio';
 import type {extractDetail} from '../../lib/public-detail.mjs';
@@ -21,5 +22,5 @@ export default function ListingDetail({data:d}:{data:Data}){const plural=d.kind=
  {d.reviews&&<section className="detail-section detail-reviews"><DetailContent context={plural.toLowerCase()} node={d.reviews}/><PublicAction id={d.id} action="review">Write a review</PublicAction></section>}
  {d.proposals&&<ProjectProposal id={d.id}/>}
  {d.related&&<section className="detail-section detail-related"><DetailContent context={plural.toLowerCase()} node={d.related}/></section>}
- </div>{d.kind!=='job'&&<aside className="detail-sidebar">{d.packages.length>0?<DetailPackages packages={d.packages} id={d.id}/>:d.price&&<section className="detail-price"><DetailContent context={plural.toLowerCase()} node={d.price}/>{d.proposals&&<a className="detail-primary" href="#project-proposal-form-wrapper">Submit a Proposal</a>}</section>}<section className="detail-author"><DetailContent context={plural.toLowerCase()} node={d.author}/><DetailContent context={plural.toLowerCase()} node={d.sellerOverview}/><PublicAction id={d.id} action="message">Contact Me</PublicAction></section></aside>}</div>
+ </div>{d.kind!=='job'&&<aside className="detail-sidebar">{d.packages.length>0?<DetailPackages packages={d.packages} id={d.id}/>:d.price&&<section className="detail-price"><DetailContent context={plural.toLowerCase()} node={d.price}/>{d.kind==='service'&&<BookConsultancyWidget serviceId={d.id} packageIndex={0}><span/></BookConsultancyWidget>}{d.proposals&&<a className="detail-primary" href="#project-proposal-form-wrapper">Submit a Proposal</a>}</section>}<section className="detail-author"><DetailContent context={plural.toLowerCase()} node={d.author}/><DetailContent context={plural.toLowerCase()} node={d.sellerOverview}/><div className="detail-author-actions"><PublicAction id={d.id} action="message">Contact Me</PublicAction>{d.kind==='service'&&<RequestCallButton targetId={d.id} kind="service" title={d.title}/>}</div></section></aside>}</div>
  </>;}
