@@ -1,4 +1,4 @@
-import {resolveWordPressOrigin,wpPublicHeaders} from '../../../../lib/public-routes.mjs';
+import {resolveWordPressOrigin,wpPublicHeaders,wpClientIpHeaders} from '../../../../lib/public-routes.mjs';
 
 export async function GET(request:Request){
  const id=Number(new URL(request.url).searchParams.get('id')||0);
@@ -10,7 +10,7 @@ export async function GET(request:Request){
   const endpoint=new URL('/wp-json/poblancer/v1/consultancy/public-config',origin);
   endpoint.searchParams.set('id',String(id));
   const res=await fetch(endpoint,{
-   headers:wpPublicHeaders('application/json',origin),
+   headers:wpPublicHeaders('application/json',origin,wpClientIpHeaders(request)),
    next:{revalidate:60,tags:['public-consultancy','public-consultancy-'+id]},
    signal:AbortSignal.timeout(10000),
   });

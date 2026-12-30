@@ -1,4 +1,4 @@
-import {resolveWordPressOrigin,wpPublicHeaders} from '../../../../../lib/public-routes.mjs';
+import {resolveWordPressOrigin,wpPublicHeaders,wpClientIpHeaders} from '../../../../../lib/public-routes.mjs';
 
 export async function GET(request:Request){
  const params=new URL(request.url).searchParams;
@@ -13,7 +13,7 @@ export async function GET(request:Request){
   if(id)endpoint.searchParams.set('id',id);
   if(ids)endpoint.searchParams.set('ids',ids);
   const res=await fetch(endpoint,{
-   headers:wpPublicHeaders('application/json',origin),
+   headers:wpPublicHeaders('application/json',origin,wpClientIpHeaders(request)),
    next:{revalidate:60,tags:['public-communities']},
    signal:AbortSignal.timeout(10000),
   });

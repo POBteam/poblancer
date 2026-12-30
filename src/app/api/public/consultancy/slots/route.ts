@@ -1,4 +1,4 @@
-import {resolveWordPressOrigin,wpPublicHeaders} from '../../../../../lib/public-routes.mjs';
+import {resolveWordPressOrigin,wpPublicHeaders,wpClientIpHeaders} from '../../../../../lib/public-routes.mjs';
 
 export async function GET(request:Request){
  const params=new URL(request.url).searchParams;
@@ -17,7 +17,7 @@ export async function GET(request:Request){
   const days=params.get('days');
   if(days)endpoint.searchParams.set('days',days);
   const res=await fetch(endpoint,{
-   headers:wpPublicHeaders('application/json',origin),
+   headers:wpPublicHeaders('application/json',origin,wpClientIpHeaders(request)),
    cache:'no-store',
    signal:AbortSignal.timeout(12000),
   });

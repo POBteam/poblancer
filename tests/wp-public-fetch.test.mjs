@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import { wpPublicHeaders, WP_BROWSER_USER_AGENT } from '../src/lib/public-routes.mjs';
 import { fetchWpArchiveHtml } from '../src/lib/wp-archive-fetch.mjs';
 
-test('wpPublicHeaders supplies non-empty browser User-Agent and Referer for WordPress requests', () => {
+test('wpPublicHeaders supplies non-empty browser User-Agent and frontend bridge headers for WordPress requests', () => {
   const headers = wpPublicHeaders('text/html', 'https://poblancer.pob.com.ng');
   assert.equal(headers.Accept, 'text/html');
   assert.equal(headers['User-Agent'], WP_BROWSER_USER_AGENT);
   assert.ok(headers['User-Agent'].includes('Mozilla/5.0'));
-  assert.equal(headers.Referer, 'https://poblancer.pob.com.ng/');
+  assert.equal(headers.Origin, 'https://pob.com.ng');
+  assert.equal(headers.Referer, 'https://pob.com.ng/');
+  assert.equal(headers['X-POB-Frontend'], '1');
+  assert.equal(headers['X-Forwarded-Proto'], 'https');
 });
 
 test('fetchWpArchiveHtml clamps out-of-range page > 1 on 404 to page 1 preserving query params', async () => {

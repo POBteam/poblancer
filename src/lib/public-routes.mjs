@@ -25,18 +25,35 @@ export function resolveWordPressOrigin(envVal){
 }
 export const WP_BROWSER_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+export function resolveFrontendPublicOrigin() {
+  const raw = typeof process !== 'undefined' ? process.env?.FRONTEND_ORIGIN?.split(',')[0]?.trim() : '';
+  if (raw) {
+    try {
+      return new URL(raw).origin;
+    } catch {}
+  }
+  return (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development')
+    ? 'http://poblancer.local:3101'
+    : 'https://pob.com.ng';
+}
 export function wpPublicHeaders(accept = 'text/html', origin = defaultWpOrigin, extra = {}) {
-  let referer = 'https://poblancer.pob.com.ng/';
-  try {
-    referer = new URL('/', origin).href;
-  } catch {}
+  const feOrigin = resolveFrontendPublicOrigin();
   return {
     Accept: accept,
     'Accept-Language': 'en-US,en;q=0.9',
     'User-Agent': WP_BROWSER_USER_AGENT,
-    Referer: referer,
+    Origin: feOrigin,
+    Referer: `${feOrigin}/`,
+    'X-POB-Frontend': '1',
+    'X-Forwarded-Proto': 'https',
     ...extra,
   };
+}
+export function wpClientIpHeaders(request) {
+  const ip = request?.headers?.get('cf-connecting-ip')
+    || request?.headers?.get('x-real-ip')
+    || request?.headers?.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return ip ? { 'X-Real-IP': ip, 'X-Forwarded-For': ip } : {};
 }
 export function publicReactLink(value,origin=defaultWpOrigin,context=''){
  try{const u=new URL(value,origin);if(!['poblancer.local','localhost','poblancer.pob.com.ng',new URL(origin).hostname,'pob.com.ng','www.pob.com.ng','princesageonlinebranding.com','www.princesageonlinebranding.com'].includes(u.hostname))return value;
