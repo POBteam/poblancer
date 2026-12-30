@@ -4,7 +4,7 @@ import FreelancerWelcomeVideo from './FreelancerWelcomeVideo';
 import NoCaptionYouTubeEmbed from './NoCaptionYouTubeEmbed';
 import {publicReactLink} from '../lib/public-routes.mjs';
 import {sanitizeCustomerMessage} from '../lib/friendly-messages.mjs';
-import {getCachedRegistrationForm, setCachedRegistrationForm, fetchRegistrationForm, prefetchRegistrationForm} from '../lib/registration-cache.mjs';
+import {getCachedRegistrationForm, setCachedRegistrationForm, clearRegistrationFormCache, fetchRegistrationForm, prefetchRegistrationForm} from '../lib/registration-cache.mjs';
 import {useEffect,useRef,useState} from 'react';
 type Registration={role:string;home:string;native_url:string;state:'form'|'authenticated'|'closed'|'verification';html?:string;providers_html?:string;provider_handoff?:boolean};
 type InitialSchemas={freelancer?:Registration|null;employer?:Registration|null};
@@ -110,7 +110,21 @@ export default function Registration({initialRole,initialSchemas}:{initialRole:'
      return;
     }
     if(out&&out.status===false){
-     const message=sanitizeCustomerMessage(out.msg||out.message,'register');
+     const rawMsg=String(out.msg||out.message||'');
+     if(/(?:security check|nonce|expired)/i.test(rawMsg)){
+      clearRegistrationFormCache();
+      fetchRegistrationForm(role).then(fresh=>{
+       if(fresh?.state==='form'&&fresh.html&&host.current){
+        const doc=new DOMParser().parseFromString(fresh.html,'text/html');
+        const nextNonce=doc.querySelector<HTMLInputElement>('input[name^="nonce_CMB2php_"]');
+        const curNonce=form.querySelector<HTMLInputElement>('input[name^="nonce_CMB2php_"]');
+        if(nextNonce&&curNonce)curNonce.value=nextNonce.value;
+       }else if(fresh?.state==='authenticated'){
+        setSchema(fresh);
+       }
+      }).catch(()=>{});
+     }
+     const message=sanitizeCustomerMessage(rawMsg,'register');
      status.textContent=message;
      return;
     }

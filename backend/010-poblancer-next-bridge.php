@@ -330,25 +330,31 @@ function pob_next_registration($request = null) {
         wp_send_json(array_merge($data, ['state' => 'verification']));
     }
     
-    $cache_key = 'pob_reg_form_' . $role;
-    $cached = get_transient($cache_key);
-    if ($cached && is_array($cached)) {
-        wp_send_json($cached);
-        return;
+    $cache_key = 'pob_reg_tpl_v2_' . $role;
+    $tpl = get_transient($cache_key);
+    $nonce_name = 'nonce_CMB2php_' . $role . '_register_fields';
+    if (!$tpl || !is_array($tpl) || empty($tpl['html'])) {
+        $html = do_shortcode('[wp_freeio_register_' . $role . ']');
+        ob_start();
+        do_action('register_form_after');
+        $providers = ob_get_clean();
+        $html = preg_replace('/(<input[^>]+name=["\']' . preg_quote($nonce_name, '/') . '["\'][^>]+value=["\'])[^"\']*(["\'])/i', '${1}{{POB_CMB2_NONCE}}${2}', $html);
+        $tpl = [
+            'html'             => $html,
+            'providers_html'   => $providers,
+            'provider_handoff' => (bool) preg_match('/<script\b|\son[a-z]+\s*=/i', $providers),
+        ];
+        if (!empty($html)) {
+            set_transient($cache_key, $tpl, 600);
+        }
     }
-    
-    $html = do_shortcode('[wp_freeio_register_' . $role . ']');
-    ob_start();
-    do_action('register_form_after');
-    $providers = ob_get_clean();
-    
+    $fresh_nonce = wp_create_nonce($nonce_name);
     $response_data = array_merge($data, [
         'state'            => 'form',
-        'html'             => $html,
-        'providers_html'   => $providers,
-        'provider_handoff' => (bool) preg_match('/<script\b|\son[a-z]+\s*=/i', $providers),
+        'html'             => str_replace('{{POB_CMB2_NONCE}}', esc_attr($fresh_nonce), $tpl['html']),
+        'providers_html'   => $tpl['providers_html'],
+        'provider_handoff' => $tpl['provider_handoff'],
     ]);
-    set_transient($cache_key, $response_data, 600);
     wp_send_json($response_data);
 }
 

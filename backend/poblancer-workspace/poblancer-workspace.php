@@ -28,43 +28,65 @@ final class POB_Workspace {
         ]);
     }
     public static function registration_schema($request) {
+        if (empty(get_current_user_id()) && !empty($GLOBALS['pob_authenticated_user_id'])) {
+            wp_set_current_user($GLOBALS['pob_authenticated_user_id']);
+        }
         $role = $request->get_param('role') === 'employer' ? 'employer' : 'freelancer';
         $base = [
             'role'       => $role,
             'home'       => home_url('/'),
             'native_url' => home_url('/pob-register/?role=' . $role),
         ];
+        if (is_user_logged_in()) {
+            $resp = new WP_REST_Response(array_merge($base, ['state' => 'authenticated']));
+            $resp->header('Cache-Control', 'private, no-store, max-age=0');
+            $resp->header('Vary', 'Cookie');
+            return $resp;
+        }
         if (!get_option('users_can_register')) {
-            return new WP_REST_Response(array_merge($base, ['state' => 'closed']));
+            $resp = new WP_REST_Response(array_merge($base, ['state' => 'closed']));
+            $resp->header('Cache-Control', 'private, no-store, max-age=0');
+            return $resp;
         }
         if (!class_exists('WP_Freeio_User')) {
             return new WP_REST_Response(['message' => 'Registration is temporarily unavailable.'], 503);
         }
         if (class_exists('WP_Freeio_Recaptcha') && WP_Freeio_Recaptcha::is_recaptcha_enabled()) {
-            return new WP_REST_Response(array_merge($base, ['state' => 'verification']));
+            $resp = new WP_REST_Response(array_merge($base, ['state' => 'verification']));
+            $resp->header('Cache-Control', 'private, no-store, max-age=0');
+            return $resp;
         }
-        $cache_key = 'pob_reg_form_' . $role;
-        $cached = get_transient($cache_key);
-        if ($cached && is_array($cached) && ($cached['state'] ?? '') === 'form' && !empty($cached['html'])) {
-            $response = new WP_REST_Response($cached);
-            $response->header('Cache-Control', 'public, max-age=300');
-            return $response;
+        $cache_key = 'pob_reg_tpl_v2_' . $role;
+        $tpl = get_transient($cache_key);
+        $nonce_name = 'nonce_CMB2php_' . $role . '_register_fields';
+        if (!$tpl || !is_array($tpl) || empty($tpl['html'])) {
+            $prev_uid = get_current_user_id();
+            if ($prev_uid) wp_set_current_user(0);
+            $html = do_shortcode('[wp_freeio_register_' . $role . ']');
+            ob_start();
+            do_action('register_form_after');
+            $providers = ob_get_clean();
+            if ($prev_uid) wp_set_current_user($prev_uid);
+            $html = preg_replace('/(<input[^>]+name=["\']' . preg_quote($nonce_name, '/') . '["\'][^>]+value=["\'])[^"\']*(["\'])/i', '${1}{{POB_CMB2_NONCE}}${2}', $html);
+            $tpl = [
+                'html'             => $html,
+                'providers_html'   => $providers,
+                'provider_handoff' => (bool) preg_match('/<script\b|\son[a-z]+\s*=/i', $providers),
+            ];
+            if (!empty($html)) {
+                set_transient($cache_key, $tpl, 600);
+            }
         }
-        $html = do_shortcode('[wp_freeio_register_' . $role . ']');
-        ob_start();
-        do_action('register_form_after');
-        $providers = ob_get_clean();
+        $fresh_nonce = wp_create_nonce($nonce_name);
         $data = array_merge($base, [
             'state'            => 'form',
-            'html'             => $html,
-            'providers_html'   => $providers,
-            'provider_handoff' => (bool) preg_match('/<script\b|\son[a-z]+\s*=/i', $providers),
+            'html'             => str_replace('{{POB_CMB2_NONCE}}', esc_attr($fresh_nonce), $tpl['html']),
+            'providers_html'   => $tpl['providers_html'],
+            'provider_handoff' => $tpl['provider_handoff'],
         ]);
-        if (!empty($html)) {
-            set_transient($cache_key, $data, 600);
-        }
         $response = new WP_REST_Response($data);
-        $response->header('Cache-Control', 'public, max-age=300');
+        $response->header('Cache-Control', 'private, no-store, max-age=0');
+        $response->header('Vary', 'Cookie');
         return $response;
     }
     public static function api($request) {
