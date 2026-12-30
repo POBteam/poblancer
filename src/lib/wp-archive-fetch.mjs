@@ -10,31 +10,79 @@ export async function fetchWpArchiveHtml(opts) {
   const fetchFn = opts.fetcher ?? fetch;
   const basePath = opts.basePath.endsWith('/') ? opts.basePath : `${opts.basePath}/`;
   const pageNum = Number(opts.page) || 1;
+  const retryDelayMs = typeof opts.retryDelayMs === 'number' ? opts.retryDelayMs : 250;
+  const transientStatuses = new Set([403, 429, 502, 503, 504]);
   const buildUrl = (p) => {
     const u = new URL(p > 1 ? `${basePath}page/${p}/` : basePath, opts.origin);
     u.search = opts.query.toString();
     return u;
   };
-  const reqInit = {
-    ...(opts.fetchInit ?? {}),
-    headers: wpPublicHeaders('text/html', opts.origin),
-    signal: AbortSignal.timeout(15000),
+  const makeInit = (bypassCache = false) => {
+    const baseInit = { ...(opts.fetchInit ?? {}) };
+    if (bypassCache) {
+      delete baseInit.next;
+      baseInit.cache = 'no-store';
+    }
+    return {
+      ...baseInit,
+      headers: wpPublicHeaders('text/html', opts.origin, opts.extraHeaders ?? {}),
+      signal: AbortSignal.timeout(15000),
+    };
   };
 
-  let response = await fetchFn(buildUrl(pageNum), reqInit);
+  const fetchWithRetry = async (url) => {
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetchFn(url, makeInit(attempt > 0));
+        if (attempt === 0 && transientStatuses.has(res.status)) {
+          console.error('[wp-archive-fetch] transient upstream status, retrying', {
+            url: url.toString(),
+            status: res.status,
+          });
+          res.body?.cancel?.().catch(() => {});
+          if (retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0) {
+          console.error('[wp-archive-fetch] transient upstream error, retrying', {
+            url: url.toString(),
+            error: err instanceof Error ? err.message : String(err),
+          });
+          if (retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
+          continue;
+        }
+        throw lastErr;
+      }
+    }
+    throw lastErr || new Error(opts.errorMessage || 'Unable to load results at this time.');
+  };
+
+  const targetUrl = buildUrl(pageNum);
+  let response = await fetchWithRetry(targetUrl);
   if (response.status === 404 && pageNum > 1) {
     response.body?.cancel?.().catch(() => {});
     const fallback = buildUrl(1);
     if (opts.compactServiceArchive) fallback.searchParams.set('paged', String(pageNum));
-    response = await fetchFn(fallback, reqInit);
+    response = await fetchWithRetry(fallback);
   }
   const declared = Number(response.headers.get('content-length'));
   const compact = opts.compactServiceArchive === true;
   const limit = compact ? 8000000 : 2000000;
   if (declared > limit) {
+    response.body?.cancel?.().catch(() => {});
     throw new Error(opts.sizeErrorMessage || opts.errorMessage || 'Response too large.');
   }
   if (!response.ok) {
+    console.error('[wp-archive-fetch] upstream failed', {
+      url: targetUrl.toString(),
+      status: response.status,
+      contentType: response.headers.get('content-type') || '',
+    });
+    response.body?.cancel?.().catch(() => {});
     throw new Error(opts.errorMessage || 'Unable to load results at this time.');
   }
   if (!compact || !response.body) return await response.text();

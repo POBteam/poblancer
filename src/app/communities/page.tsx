@@ -3,6 +3,7 @@ import HomeMenuBehavior from '../../components/public/HomeMenuBehavior';
 import {resolveWordPressOrigin,wpPublicHeaders} from '../../lib/public-routes.mjs';
 import '../home.css';
 import '../home-fidelity.css';
+import '../about-v2/about.css';
 import '../services/services.css';
 import '../freelancers/freelancers.css';
 
@@ -35,7 +36,7 @@ export default async function CommunitiesPage({searchParams}:{searchParams?:Prom
  const {communities:list,pagination:pg}=await loadCommunities(requestedPage);
  const curPage=Number(pg.page)||1;
  const totalPages=Math.max(1,Number(pg.total_pages)||1);
- return <div className="public-home public-services public-freelancers">
+ return <div className="public-home public-about public-services public-freelancers public-communities">
   <HomeMenuBehavior/>
   <PublicHeader categories={[]} active="freelancers"/>
   <main id="main">

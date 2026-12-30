@@ -49,11 +49,16 @@ export function wpPublicHeaders(accept = 'text/html', origin = defaultWpOrigin, 
     ...extra,
   };
 }
+/**
+ * Forward visitor client IP headers from the incoming request to WordPress.
+ * @param {Request} [request]
+ * @returns {Record<string, string>}
+ */
 export function wpClientIpHeaders(request) {
   const ip = request?.headers?.get('cf-connecting-ip')
     || request?.headers?.get('x-real-ip')
     || request?.headers?.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return ip ? { 'X-Real-IP': ip, 'X-Forwarded-For': ip } : {};
+  return ip ? { 'X-Real-IP': ip, 'X-Forwarded-For': ip } : /** @type {Record<string, string>} */ ({});
 }
 export function publicReactLink(value,origin=defaultWpOrigin,context=''){
  try{const u=new URL(value,origin);if(!['poblancer.local','localhost','poblancer.pob.com.ng',new URL(origin).hostname,'pob.com.ng','www.pob.com.ng','princesageonlinebranding.com','www.princesageonlinebranding.com'].includes(u.hostname))return value;

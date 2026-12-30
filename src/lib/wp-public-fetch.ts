@@ -7,6 +7,8 @@ export interface WpArchiveFetchOptions {
   basePath: string;
   query: URLSearchParams;
   page: string | number;
+  extraHeaders?: Record<string, string>;
+  retryDelayMs?: number;
   fetchInit?: RequestInit & { next?: { revalidate?: number; tags?: string[] } };
   errorMessage?: string;
   sizeErrorMessage?: string;

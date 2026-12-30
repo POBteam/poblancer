@@ -48,6 +48,7 @@ test('fetchWpArchiveHtml throws without falling back on non-404 errors or oversi
       basePath: '/services/',
       query: new URLSearchParams(),
       page: '2',
+      retryDelayMs: 0,
       errorMessage: 'Unable to load service results at this time.',
       fetcher: async () => new Response('Server error', { status: 502 }),
     }),
@@ -60,11 +61,37 @@ test('fetchWpArchiveHtml throws without falling back on non-404 errors or oversi
       basePath: '/services/',
       query: new URLSearchParams(),
       page: '1',
+      retryDelayMs: 0,
       sizeErrorMessage: 'Unable to display service results. Please refine your search.',
       fetcher: async () => new Response('ok', { status: 200, headers: { 'content-length': '2000001' } }),
     }),
     /Unable to display service results/
   );
+});
+
+test('fetchWpArchiveHtml forwards client IP extraHeaders and retries transient upstream 403/503 once', async () => {
+  const calls = [];
+  const html = await fetchWpArchiveHtml({
+    origin: 'https://poblancer.pob.com.ng',
+    basePath: '/freelancers/',
+    query: new URLSearchParams(),
+    page: '1',
+    retryDelayMs: 0,
+    extraHeaders: { 'X-Real-IP': '102.89.1.5', 'X-Forwarded-For': '102.89.1.5' },
+    fetchInit: { next: { revalidate: 300, tags: ['public-freelancers'] } },
+    fetcher: async (_url, init) => {
+      calls.push({ headers: init.headers, cache: init.cache, next: init.next });
+      if (calls.length === 1) return new Response('Forbidden', { status: 403 });
+      return new Response('<main>Showing all 6 results</main>', { status: 200, headers: { 'content-length': '35' } });
+    },
+  });
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].headers['X-Real-IP'], '102.89.1.5');
+  assert.equal(calls[0].headers['X-Forwarded-For'], '102.89.1.5');
+  assert.equal(calls[1].cache, 'no-store');
+  assert.equal(calls[1].next, undefined);
+  assert.match(html, /Showing all 6 results/);
 });
 
 test('Static public directories bypass Cloudflare Worker in both cloudflare.config.ts and wrangler.jsonc', () => {

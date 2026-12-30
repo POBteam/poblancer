@@ -6,14 +6,14 @@ import {resolveWordPressOrigin,wpPublicHeaders} from './public-routes.mjs';
 import {fetchWpArchiveHtml} from './wp-public-fetch';
 const origin=resolveWordPressOrigin();
 export function initialEmployers(){return extractEmployers(snapshot.html,origin);}
-export async function readEmployers(input:URLSearchParams){
+export async function readEmployers(input:URLSearchParams,extraHeaders:Record<string,string>={}){
   const query=employerQuery(input),page=query.get('paged')||'1';query.delete('paged');
-  const html=await fetchWpArchiveHtml({origin,basePath:'/employers/',query,page,fetchInit:{next:{revalidate:300,tags:['public-employers']}},errorMessage:'Unable to load employers at this time.'});
+  const html=await fetchWpArchiveHtml({origin,basePath:'/employers/',query,page,extraHeaders,fetchInit:{next:{revalidate:300,tags:['public-employers']}},errorMessage:'Unable to load employers at this time.'});
   const data=extractEmployers(html,origin),parent=query.getAll('filter-location[]')[0];
   if(parent){
     const config=JSON.parse(html.match(/var wp_freeio_opts\s*=\s*({.*?});/s)?.[1]||'{}');
     if(typeof config.ajax_nonce!=='string')throw new Error('Location source unavailable.');
-    const regions=await fetch(new URL('/wp-admin/admin-ajax.php',origin),{method:'POST',headers:wpPublicHeaders('application/json',origin,{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest',Origin:origin}),body:new URLSearchParams({action:'wpjb_process_change_location',parent,taxonomy:'location',security:config.ajax_nonce}),next:{revalidate:300,tags:['public-employer-regions']},signal:AbortSignal.timeout(15000)});
+    const regions=await fetch(new URL('/wp-admin/admin-ajax.php',origin),{method:'POST',headers:wpPublicHeaders('application/json',origin,{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest',Origin:origin,...extraHeaders}),body:new URLSearchParams({action:'wpjb_process_change_location',parent,taxonomy:'location',security:config.ajax_nonce}),next:{revalidate:300,tags:['public-employer-regions']},signal:AbortSignal.timeout(15000)});
     if(!regions.ok)throw new Error('Locations unavailable.');
     const options=await regions.json();
     if(!Array.isArray(options)||options.length>500)throw new Error('Invalid locations.');
