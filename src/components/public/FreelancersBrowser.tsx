@@ -2,14 +2,28 @@
 import {detailLink} from '../../lib/public-detail.mjs';
 import {useEffect,useRef,useState} from 'react';
 import PublicAction from './PublicAction';
+import {BadgeStrip,type PublicBadgeInfo} from './CommunityBadges';
 import {youtubeEmbedUrl} from '../../lib/public-video.mjs';
 import homeIcons from '../../lib/home-icons.json';
 import type {extractFreelancers} from '../../lib/public-freelancers.mjs';
 type Data=ReturnType<typeof extractFreelancers>;
 export default function FreelancersBrowser({initial}:{initial:Data}){
  const [data,setData]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
+ const [badges,setBadges]=useState<Record<string,PublicBadgeInfo>>({}),[communities,setCommunities]=useState<any[]>([]);
  const filter=useRef<HTMLDialogElement>(null),video=useRef<HTMLDialogElement>(null),pending=useRef<AbortController|null>(null);
  const [play,setPlay]=useState(false);
+ useEffect(()=>{
+  fetch('/api/public/community').then(r=>r.json()).then(d=>{if(Array.isArray(d?.communities))setCommunities(d.communities);}).catch(()=>{});
+ },[]);
+ useEffect(()=>{
+  const ids=data.cards.map(c=>c.id).filter(Boolean);
+  if(!ids.length)return;
+  fetch('/api/public/community/badges?ids='+ids.join(',')).then(r=>r.json()).then(d=>{if(d?.items)setBadges(d.items);}).catch(()=>{});
+ },[data.cards]);
+ function chooseCommunity(slug:string){
+  if(!slug)return;
+  location.assign('/communities/'+encodeURIComponent(slug));
+ }
  async function load(params:URLSearchParams){pending.current?.abort();const abort=new AbortController();pending.current=abort;setBusy(true);setError('');
   try{const r=await fetch('/api/public/freelancers?'+params,{signal:abort.signal});const next=await r.json();if(!r.ok)throw new Error(next.message||'Unable to load freelancers.');if(abort.signal.aborted)return;setData(next);setQuery(params.toString());history.replaceState(null,'','/freelancers'+(params.size?'?'+params:''));}
   catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Unable to load freelancers.');}finally{if(!abort.signal.aborted)setBusy(false);}
@@ -22,9 +36,9 @@ export default function FreelancersBrowser({initial}:{initial:Data}){
   <nav className="services-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span>/ Freelancers</span></nav>
   <section className="services-hero"><div><h1>{data.hero.title}</h1><p>{data.hero.description}</p><a className="services-video" href={data.hero.video} onClick={e=>{if(videoUrl){e.preventDefault();setPlay(true);video.current?.showModal();}}}><span aria-hidden="true">▶</span>{data.hero.videoLabel}</a></div></section>
   <section className="services-results" aria-label="Freelancer listings" aria-busy={busy}>
-   <div className="services-toolbar"><p role="status">{busy?'Loading freelancers…':data.count}</p><div><button className="services-filter-button" onClick={()=>filter.current?.showModal()}>☷ <span>Filter</span></button><label><span className="home-visually-hidden">Sort freelancers</span><select value={params.get('filter-orderby')||'menu_order'} onChange={e=>change('filter-orderby',e.target.value)}>{data.sort.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label></div></div>
+   <div className="services-toolbar"><p role="status">{busy?'Loading freelancers…':data.count}</p><div>{communities.length>0&&<label><span className="home-visually-hidden">View full community roster</span><select value="" onChange={e=>chooseCommunity(e.target.value)}><option value="">All Communities</option>{communities.map((cm:any)=><option key={cm.slug} value={cm.slug}>{cm.name}</option>)}</select></label>}<button className="services-filter-button" onClick={()=>filter.current?.showModal()}>☷ <span>Filter</span></button><label><span className="home-visually-hidden">Sort freelancers</span><select value={params.get('filter-orderby')||'menu_order'} onChange={e=>change('filter-orderby',e.target.value)}>{data.sort.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label></div></div>
    {error&&<p className="services-error" role="alert">{error}</p>}
-   <div className="freelancers-grid">{data.cards.map(c=><article className="freelancer-card" key={c.id}>{c.featured&&<span className="freelancer-featured">Featured</span>}<a className="freelancer-save" href={c.href} aria-label={'View '+c.title+' to save it'}>♡</a><a href={c.href}><img className="freelancer-avatar" src={c.image} width="90" height="90" alt="" loading="lazy"/></a><h2><a href={c.href}>{c.title}</a></h2><p className="freelancer-job">{c.job}</p><p className="freelancer-rating"><span aria-hidden="true">★ </span>{c.rating}</p><div className="freelancer-card-meta"><span>{c.location}</span><span>{c.projects}</span></div><div style={{display:'flex',gap:'8px',justifyContent:'center',flexWrap:'wrap'}}><a className="freelancer-profile-link" href={c.href}>View Profile ↗</a><PublicAction id={c.id} action="message" className="freelancer-profile-link">Contact</PublicAction></div></article>)}</div>
+   <div className="freelancers-grid">{data.cards.map(c=><article className="freelancer-card" key={c.id}>{c.featured&&<span className="freelancer-featured">Featured</span>}<a className="freelancer-save" href={c.href} aria-label={'View '+c.title+' to save it'}>♡</a><a href={c.href}><img className="freelancer-avatar" src={c.image} width="90" height="90" alt="" loading="lazy"/></a><h2><a href={c.href}>{c.title}</a></h2><p className="freelancer-job">{c.job}</p><BadgeStrip info={badges[String(c.id)]||null} compact/><p className="freelancer-rating"><span aria-hidden="true">★ </span>{c.rating}</p><div className="freelancer-card-meta"><span>{c.location}</span><span>{c.projects}</span></div><div style={{display:'flex',gap:'8px',justifyContent:'center',flexWrap:'wrap'}}><a className="freelancer-profile-link" href={c.href}>View Profile ↗</a><PublicAction id={c.id} action="message" className="freelancer-profile-link">Contact</PublicAction></div></article>)}</div>
    {!data.cards.length&&<p>No freelancers match these filters.</p>}
    {data.pages>1&&<nav className="services-pagination" aria-label="Results pages">{Array.from({length:data.pages},(_,i)=>i+1).map(page=><button key={page} aria-current={page===data.page?'page':undefined} disabled={busy} onClick={()=>change('paged',String(page))}>{page}</button>)}{data.page<data.pages&&<button disabled={busy} aria-label="Next results page" onClick={()=>change('paged',String(data.page+1))}>›</button>}</nav>}
   </section>

@@ -39,3 +39,10 @@
  .freelancer-heading-actions .detail-primary,.freelancer-heading-actions .detail-call-btn{width:100%!important}
  .public-action-dialog .pob-grid-2{grid-template-columns:1fr}
 }
+
+.pob-badge-strip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pob-badge-compact{margin:6px 0}
+.pob-exclusive-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#010b62;color:#fff;font-size:11.5px;font-weight:700}
+.pob-comm-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;text-decoration:none}
+.pob-comm-verified{background:#e4f4ec;color:#0b5d3b;border:1px solid #b5dfc7}
+.pob-comm-member{background:#f1effc;color:#171347;border:1px solid #d5d0f0}

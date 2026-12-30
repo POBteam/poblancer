@@ -1,6 +1,7 @@
 import JobApplication from './JobApplication';
 import PublicAction from './PublicAction';
 import {BookConsultancyWidget,RequestCallButton} from './ConsultancyPublic';
+import CommunityBadges from './CommunityBadges';
 import ProjectProposal from './ProjectProposal';
 import PublicVideoPortfolio from './PublicVideoPortfolio';
 import type {extractDetail} from '../../lib/public-detail.mjs';
@@ -10,7 +11,7 @@ import {DetailGallery,DetailPackages,DetailShare} from './DetailInteractive';
 type Data=ReturnType<typeof extractDetail>;
 export default function ListingDetail({data:d}:{data:Data}){const plural=d.kind==='job'?'Jobs':d.kind==='service'?'Services':'Projects',archive='/'+plural.toLowerCase(),video=youtubeEmbedUrl(d.video);return <>
  <div className="detail-top"><nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href={archive}>{plural}</a> / <span>{d.title}</span></nav><div className="detail-top-actions"><DetailShare/><PublicAction id={d.id} action="save" className="detail-text-action">Save</PublicAction><PublicAction id={d.id} action="report" className="detail-text-action">Report</PublicAction></div></div>
- <section className={'detail-heading detail-heading-'+d.kind}><div className="detail-heading-inner">{d.logo!=='#'&&<img className="detail-job-logo" src={d.logo} width="100" height="100" alt=""/>}<div><h1>{d.title}</h1>{d.employer&&<DetailContent context={plural.toLowerCase()} node={d.employer}/>}<DetailContent context={plural.toLowerCase()} node={d.header}/>{d.kind==='job'&&<div className="detail-job-meta"><p>{d.salary}</p>{d.singleFields.map((field,i)=><DetailContent key={i} node={field}/>)}</div>}</div>{d.kind==='job'&&<div className="detail-apply-status"><JobApplication id={d.id} status={d.applyStatus}/></div>}</div></section>
+ <section className={'detail-heading detail-heading-'+d.kind}><div className="detail-heading-inner">{d.logo!=='#'&&<img className="detail-job-logo" src={d.logo} width="100" height="100" alt=""/>}<div><h1>{d.title}</h1>{d.kind==='service'&&<CommunityBadges targetId={d.id}/>}{d.employer&&<DetailContent context={plural.toLowerCase()} node={d.employer}/>}<DetailContent context={plural.toLowerCase()} node={d.header}/>{d.kind==='job'&&<div className="detail-job-meta"><p>{d.salary}</p>{d.singleFields.map((field,i)=><DetailContent key={i} node={field}/>)}</div>}</div>{d.kind==='job'&&<div className="detail-apply-status"><JobApplication id={d.id} status={d.applyStatus}/></div>}</div></section>
  <div className={'detail-layout detail-layout-'+d.kind}><div className="detail-body">
  <section className="detail-overview">{d.kind==='job'&&<h2>Job Overview</h2>}<DetailContent context={plural.toLowerCase()} node={d.overview}/></section>
  {d.gallery.length>0&&<DetailGallery images={d.gallery} title={d.title}/>}

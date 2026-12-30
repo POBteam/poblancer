@@ -360,3 +360,13 @@ main,.panel,.plan-card,.messages-layout>*{min-width:0}.panel,.plan-card,.message
  .pob-grid-2,.pob-grid-3,.pob-resched-form{grid-template-columns:1fr}
  .pob-slot-box{text-align:left}
 }
+
+/* Exclusive Freelancer & Community Badges */
+.pob-badge-strip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pob-badge-compact{margin:6px 0}
+.pob-exclusive-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#010b62;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.01em}
+.pob-comm-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;text-decoration:none}
+.pob-comm-verified{background:#e4f4ec;color:#0b5d3b;border:1px solid #b5dfc7}
+.pob-comm-member{background:#f1effc;color:#171347;border:1px solid #d5d0f0}
+.pob-consent-banner{display:grid;gap:10px;padding:14px;border:1px solid #c5bef2;border-radius:10px;background:#f7f5ff;margin:12px 0}
+.pob-consent-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}

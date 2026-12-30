@@ -12,6 +12,18 @@ export default function Registration({initialRole,initialSchemas}:{initialRole:'
  const [role,setRole]=useState(initialRole),[schema,setSchema]=useState<Registration|null>(()=>{
   return getCachedRegistrationForm(initialRole)||initialSchemas?.[initialRole]||null;
  }),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [inviteToken,setInviteToken]=useState(''),[inviteInfo,setInviteInfo]=useState<any>(null),[inviteErr,setInviteErr]=useState(''),[confirmComm,setConfirmComm]=useState(false),[confirmTraining,setConfirmTraining]=useState(false);
+ useEffect(()=>{
+  if(typeof window==='undefined')return;
+  const tok=new URLSearchParams(location.search).get('invite')||'';
+  if(!tok)return;
+  setInviteToken(tok);
+  fetch('/api/public/community?invite='+encodeURIComponent(tok)).then(async r=>{
+   const d=await r.json();
+   if(!r.ok)throw new Error(d?.message||'Invalid or expired community invitation.');
+   if(d?.invite)setInviteInfo(d.invite);
+  }).catch(e=>setInviteErr((e as Error).message));
+ },[]);
  useEffect(()=>{
   if(typeof window==='undefined')return;
   if(initialSchemas?.freelancer?.state==='form')setCachedRegistrationForm('freelancer',initialSchemas.freelancer);
@@ -59,17 +71,38 @@ export default function Registration({initialRole,initialSchemas}:{initialRole:'
   const form=root.querySelector('form');if(!form)return;
   form.action='/api/register';
   for(const a of form.querySelectorAll<HTMLAnchorElement>('a[href]')){const href=publicReactLink(a.href);if(/^\/(terms|privacy-policy)\//.test(href)){a.href=href;a.target='_blank';a.rel='noopener noreferrer';}}
+  if(inviteInfo){
+   const emailInput=form.querySelector<HTMLInputElement>('input[type=email],[name*=email]');
+   if(emailInput&&!emailInput.value&&inviteInfo.student_email)emailInput.value=inviteInfo.student_email;
+   if(inviteInfo.training_confirmed_by_leader){
+    const tierSelect=form.querySelector<HTMLSelectElement>('select[name="_freelancer_freelancer_type"]');
+    if(tierSelect){
+     const trained=[...tierSelect.options].find(o=>o.value.startsWith('POB Internally Trained Freelancer'));
+     if(trained)tierSelect.value=trained.value;
+    }
+   }
+  }
   const submit=async(e:Event)=>{
    e.preventDefault();if(!form.reportValidity())return;
-   const password=form.querySelector<HTMLInputElement>('[name$="_password"]'),confirmation=form.querySelector<HTMLInputElement>('[name$="_confirmpassword"]');
    const status=result.current;if(!status)return;
+   if(inviteInfo&&!confirmComm){status.textContent='Please accept your community affiliation and marketplace terms before completing registration.';return;}
+   if(inviteInfo?.training_confirmed_by_leader&&!confirmTraining){status.textContent='Please confirm your verified training details before completing registration.';return;}
+   const password=form.querySelector<HTMLInputElement>('[name$="_password"]'),confirmation=form.querySelector<HTMLInputElement>('[name$="_confirmpassword"]');
    if(password&&confirmation&&password.value!==confirmation.value){status.textContent='The passwords do not match. Please re-enter your password.';confirmation.focus();return;}
    const buttons=[...form.querySelectorAll<HTMLInputElement|HTMLButtonElement>('[type=submit]')];
    if(buttons.some(b=>b.disabled))return;
    buttons.forEach(b=>b.disabled=true);setBusy(true);status.textContent='Submitting your registration…';
    let uncertain=false;
    try{
-    const r=await fetch('/api/register',{method:'POST',credentials:'same-origin',body:new FormData(form),cache:'no-store'}),out=await r.json().catch(()=>({}));
+    const body=new FormData(form);
+    if(inviteToken&&inviteInfo&&confirmComm){
+     body.set('pob_community_invite',inviteToken);
+     body.set('pob_confirm_community_affiliation','1');
+     if(inviteInfo.training_confirmed_by_leader&&confirmTraining){
+      body.set('pob_confirm_verified_training','1');
+     }
+    }
+    const r=await fetch('/api/register',{method:'POST',credentials:'same-origin',body,cache:'no-store'}),out=await r.json().catch(()=>({}));
     if(r.ok&&out.status){
      status.textContent=sanitizeCustomerMessage(out.msg||out.message,'register')||'Registration complete. Redirecting to your dashboard…';
      form.reset();form.hidden=true;
@@ -91,11 +124,18 @@ export default function Registration({initialRole,initialSchemas}:{initialRole:'
    }
   };
   form.addEventListener('submit',submit);return()=>form.removeEventListener('submit',submit);
- },[schema]);
- function choose(next:'freelancer'|'employer'){if(busy)return;setRole(next);history.replaceState(null,'','/register?role='+next);}
+ },[schema,inviteInfo,inviteToken,confirmComm,confirmTraining]);
+ function choose(next:'freelancer'|'employer'){if(busy)return;setRole(next);history.replaceState(null,'','/register?role='+next+(inviteToken?'&invite='+encodeURIComponent(inviteToken):''));}
  const defaultHome=process.env.NODE_ENV==='production'?'https://poblancer.pob.com.ng/':'http://poblancer.local/';
  const home=schema?.home||defaultHome;
  return <div className="login-layout registration-layout"><aside className="login-story"><a href="/"><img className="brand-image" src="/brand.png" alt="POBlancer"/></a><div className="registration-story-content">{role==='freelancer'&&<figure className="registration-team"><img src="/images/pob-academy-team-banner.png" width="1536" height="512" alt="POB Academy team, Princesage Online Branding" decoding="async"/></figure>}<div><span className="eyebrow">POB Digital Experts</span><h1>Join POBlancer as a freelancer or employer.</h1><p>We welcome both growing talent and experienced professionals, while POB-branded freelancers are held to verified quality, ethics, and service standards.</p></div>{role==='freelancer'&&<FreelancerWelcomeVideo/>}{role==='employer'&&<div className="employer-signup-video"><NoCaptionYouTubeEmbed videoId="ii3bwrYBsAQ" title="Welcome to POBlancer for employers" loading="lazy"/></div>}</div></aside><main id="main" className="login-main registration"><section><span className="eyebrow">POBlancer</span><h2>Sign Up</h2><nav className="auth-tabs" aria-label="Account type">{(['freelancer','employer'] as const).map(value=><button key={value} className={'button '+(role===value?'primary':'')} aria-pressed={role===value} disabled={busy} onClick={()=>choose(value)}>{value==='freelancer'?'Freelancer':'Employer'}</button>)}</nav>
+ {inviteErr&&<p className="alert" role="alert">{inviteErr}</p>}
+ {inviteInfo&&role==='freelancer'&&<div className="pob-req-callout" style={{margin:'12px 0'}}>
+  <strong>Community Invitation: {inviteInfo.community_name}</strong>
+  <p style={{margin:'4px 0 8px'}}>Led by <strong>{inviteInfo.leader_name}</strong>{inviteInfo.training_program?' · Track: '+inviteInfo.training_program:''}. {inviteInfo.training_confirmed_by_leader?'Proposed Category: POB Internally Trained Freelancer (with separate community training origin badge).':'Select your marketplace category below.'} Register with your invited email ({inviteInfo.student_email}).</p>
+  <label style={{display:'flex',gap:'8px',alignItems:'flex-start',fontSize:'13.5px',marginBottom:inviteInfo.training_confirmed_by_leader?'8px':'0'}}><input type="checkbox" checked={confirmComm} onChange={e=>setConfirmComm(e.target.checked)}/> <span>I accept my community affiliation with <strong>{inviteInfo.community_name}</strong>{inviteInfo.training_confirmed_by_leader?' and proposed POB Internally Trained Freelancer category':''}, and agree to POBlancer marketplace terms.</span></label>
+  {inviteInfo.training_confirmed_by_leader&&<label style={{display:'flex',gap:'8px',alignItems:'flex-start',fontSize:'13.5px'}}><input type="checkbox" checked={confirmTraining} onChange={e=>setConfirmTraining(e.target.checked)}/> <span>I confirm that my training under <strong>{inviteInfo.leader_name}</strong> ({inviteInfo.training_program||inviteInfo.community_name}) is verified and accurate.</span></label>}
+ </div>}
  {error&&<p className="alert" role="alert">{error}</p>}
  {!schema&&!error&&<p role="status">Loading registration…</p>}
  {schema?.state==='authenticated'&&<><p>You are already signed in.</p><Link className="button primary" href="/workspace" prefetch={false}>Open dashboard</Link></>}

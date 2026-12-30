@@ -103,6 +103,7 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
   assert.match(noCc, /loop:\s*'0'/);
   assert.match(noCc, /requestFullscreen/);
   assert.match(noCc, /playerState === 2 \|\| playerState === 0/);
+  assert.match(noCc, /pob-signup-yt-shield/);
   assert.match(fs.readFileSync('src/components/FreelancerWelcomeVideo.tsx', 'utf8'), /NoCaptionYouTubeEmbed/);
   assert.match(fs.readFileSync('src/components/Registration.tsx', 'utf8'), /NoCaptionYouTubeEmbed/);
 
@@ -115,9 +116,10 @@ test('onboarding modal enforces photo/profile, internal QA policy, tier switch, 
   assert.match(workspace, /Basic submission for internal review completed/i);
 
   const css = fs.readFileSync('src/app/globals.css', 'utf8');
-  assert.match(css, /\.pob-onboarding-backdrop\{[^}]*z-index:9995/);
-  assert.match(css, /\.pob-onboarding-dialog \.button,[^}]*white-space:normal/);
-  assert.match(css, /\.pob-onboarding-body\{[^}]*overflow-y:auto/);
-  assert.match(css, /\.pob-onboarding-callout>strong/);
+  assert.match(css, /\.pob-signup-yt-wrap\.is-playing iframe\s*\{\s*pointer-events:\s*none/s);
+  assert.match(css, /\.pob-onboarding-backdrop\s*\{[^}]*z-index:\s*9995/s);
+  assert.match(css, /\.pob-onboarding-dialog \.button,[^}]*white-space:\s*normal/s);
+  assert.match(css, /\.pob-onboarding-body\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.pob-onboarding-callout\s*>\s*strong/);
 });
 

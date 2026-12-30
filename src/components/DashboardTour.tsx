@@ -97,6 +97,13 @@ const FREELANCER_STEPS: TourStep[] = [
     tip: 'Configure weekly availability inside Calls & Consultations or directly when editing a service gig.'
   },
   {
+    title: 'My Community & Affiliation Badges',
+    tag: 'Exclusive Communities',
+    description: 'Accept or decline community affiliation invitations in My Community. Authorized POB Exclusive community leaders can invite trained students, upload CSV cohorts, and view community QA summaries.',
+    selector: 'nav a[href="#community"], a[href="#community"]',
+    tip: 'Your marketplace category stays separate and preserved alongside any verified community badges.'
+  },
+  {
     title: 'Payments and Earnings',
     tag: 'Earnings & Payouts',
     description: 'Inspect available balance, cleared revenue, and pending transactions. Request secure withdrawals in Nigerian Naira (NGN) directly to your verified bank account.',

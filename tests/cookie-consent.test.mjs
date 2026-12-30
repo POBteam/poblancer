@@ -35,7 +35,7 @@ test('Cookie consent component enforces NDPA 2023 compliance, distinct categorie
   // Verify styles and animations
   const styles = fs.readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
   assert.ok(styles.includes('pobCookieSlideFadeUp'), 'Must define smooth upward fade-in animation');
-  assert.ok(styles.includes('rgba(255,255,255,0.78)'), 'Must use 78% opacity background');
-  assert.ok(styles.includes('backdrop-filter:blur'), 'Must include tasteful backdrop blur');
+  assert.match(styles, /rgba\(255,\s*255,\s*255,\s*0\.78\)/, 'Must use 78% opacity background');
+  assert.match(styles, /backdrop-filter:\s*blur/, 'Must include tasteful backdrop blur');
   assert.ok(styles.includes('translateX(-50%)'), 'Must center banner horizontally with margins');
 });

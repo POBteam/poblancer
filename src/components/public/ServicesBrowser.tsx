@@ -2,14 +2,21 @@
 import {publicReactLink} from '../../lib/public-routes.mjs';
 import {detailLink} from '../../lib/public-detail.mjs';
 import {useEffect,useRef,useState} from 'react';
+import {BadgeStrip,type PublicBadgeInfo} from './CommunityBadges';
 import {youtubeEmbedUrl} from '../../lib/public-video.mjs';
 import homeIcons from '../../lib/home-icons.json';
 import {extractServices} from '../../lib/public-services.mjs';
 type Data=ReturnType<typeof extractServices>;
 export default function ServicesBrowser({initial}:{initial:Data}){
  const [data,setData]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
+ const [badges,setBadges]=useState<Record<string,PublicBadgeInfo>>({});
  const filter=useRef<HTMLDialogElement>(null),video=useRef<HTMLDialogElement>(null),pending=useRef<AbortController|null>(null);
  const [play,setPlay]=useState(false);
+ useEffect(()=>{
+  const ids=data.cards.map(c=>c.id).filter(Boolean);
+  if(!ids.length)return;
+  fetch('/api/public/community/badges?ids='+ids.join(',')).then(r=>r.json()).then(d=>{if(d?.items)setBadges(d.items);}).catch(()=>{});
+ },[data.cards]);
  async function load(params:URLSearchParams, navigate=true){pending.current?.abort();const abort=new AbortController();pending.current=abort;setBusy(true);setError('');
   try{const r=await fetch('/api/public/services?'+params,{signal:abort.signal});let next=await r.json();
    if(!r.ok){
@@ -36,7 +43,7 @@ export default function ServicesBrowser({initial}:{initial:Data}){
   <section className="services-results" aria-label="Service listings" aria-busy={busy}>
    <div className="services-toolbar"><p role="status">{busy?'Loading services…':data.count}</p><div><button className="services-filter-button" onClick={()=>filter.current?.showModal()}>☷ <span>Filter</span></button><label><span className="home-visually-hidden">Sort services</span><select value={params.get('filter-orderby')||'menu_order'} onChange={e=>change('filter-orderby',e.target.value)}>{data.sort.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label></div></div>
    {error&&<p className="services-error" role="alert">{error}</p>}
-   <div className="services-grid">{data.cards.map(c=><article className="home-service" key={c.id}><div className="home-service-media"><a href={detailLink(c.href)}><img src={c.image} width="495" height="370" loading="lazy" alt=""/></a>{c.featured&&<span className="home-featured">Featured</span>}<a className="services-save" href={detailLink(c.href)} aria-label={'View '+c.title+' to save it'} title="Save on the service page"><span aria-hidden="true">{homeIcons['flaticon-like']}</span></a></div><div className="home-service-body"><small><a href={publicReactLink(c.categoryHref)}>{c.category}</a></small><h2><a href={detailLink(c.href)}>{c.title}</a></h2>{c.rating&&<p className="services-rating"><span aria-hidden="true">★ </span>{c.rating}</p>}<div className="home-service-bottom">{c.author&&<a className="home-service-author" href={detailLink(c.authorHref)}>{c.avatar!=='#'&&<img src={c.avatar} alt="" width="30" height="30" loading="lazy"/>}{c.author}</a>}<span>{c.price}</span></div></div></article>)}</div>
+   <div className="services-grid">{data.cards.map(c=><article className="home-service" key={c.id}><div className="home-service-media"><a href={detailLink(c.href)}><img src={c.image} width="495" height="370" loading="lazy" alt=""/></a>{c.featured&&<span className="home-featured">Featured</span>}<a className="services-save" href={detailLink(c.href)} aria-label={'View '+c.title+' to save it'} title="Save on the service page"><span aria-hidden="true">{homeIcons['flaticon-like']}</span></a></div><div className="home-service-body"><small><a href={publicReactLink(c.categoryHref)}>{c.category}</a></small><h2><a href={detailLink(c.href)}>{c.title}</a></h2><BadgeStrip info={badges[String(c.id)]||null} compact/>{c.rating&&<p className="services-rating"><span aria-hidden="true">★ </span>{c.rating}</p>}<div className="home-service-bottom">{c.author&&<a className="home-service-author" href={detailLink(c.authorHref)}>{c.avatar!=='#'&&<img src={c.avatar} alt="" width="30" height="30" loading="lazy"/>}{c.author}</a>}<span>{c.price}</span></div></div></article>)}</div>
    {!data.cards.length&&<p>No services match these filters.</p>}
    {data.pages>1&&<nav className="services-pagination" aria-label="Results pages">{Array.from({length:data.pages},(_,i)=>i+1).map(page=><button key={page} aria-current={page===data.page?'page':undefined} disabled={busy} onClick={()=>change('paged',String(page))}>{page}</button>)}{data.page<data.pages&&<button disabled={busy} aria-label="Next results page" onClick={()=>change('paged',String(data.page+1))}>›</button>}</nav>}
   </section>
